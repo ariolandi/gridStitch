@@ -1,5 +1,8 @@
 {% extends "base.html" %}{% block body %}<h2>Импорт на таблицата</h2>
 <p>Изтегли Sheet-а като <b>.xlsx</b>, сложи файла в папка <code>import/</code> и го избери тук. Листът „Зодии и камъни“ също се импортира (презаписва се всеки път).
 Повторен импорт заменя по-рано импортираните материали (и връзките им към модели и снимките им); редовете, които си добавил или редактирал ръчно, се запазват.</p>
-{% if files %}<form method="post" class="row" onsubmit="return confirm('Да импортирам ли?')"><select name="file">{% for f in files %}<option>{{f}}</option>{% endfor %}</select><button>Импортирай</button></form>
-{% else %}<p><i>Няма .xlsx файлове в import/.</i></p>{% endif %}{% endblock %}
+<form method="post" enctype="multipart/form-data" class="row" onsubmit="return confirm('Да импортирам ли избрания файл?')"><input type="file" name="upload" accept=".xlsx" required><button>Импортирай от файл</button></form>
+{% if files %}<p class="muted">…или от папката <code>import/</code>:</p><form method="post" class="row" onsubmit="return confirm('Да импортирам ли?')"><select name="file">{% for f in files %}<option>{{f}}</option>{% endfor %}</select><button>Импортирай</button></form>
+{% else %}<p><i>Няма .xlsx файлове в import/.</i></p>{% endif %}<h3>Пълен експорт / възстановяване (Excel)</h3>
+<p><a class="btn" href="/export.xlsx">⬇ Свали всичко като .xlsx</a></p>
+<p class="muted">Файлът съдържа всички таблици (материали, модели, вариации, наличности, схеми, цветове…). За да го върнеш: качи го по-горе (или го сложи в <code>import/</code>) – системата го разпознава и <b>замества</b> съдържанието на всички таблици от файла. Снимките не са в Excel – копирай <code>data/photos</code> отделно.</p>{% endblock %}

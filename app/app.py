@@ -4,7 +4,7 @@ import os, sqlite3, uuid, glob, json, sys, subprocess, datetime, threading
 from urllib.parse import urlparse, urlencode, quote, parse_qs
 from markupsafe import Markup, escape
 from flask import Flask, g, render_template, request, redirect, url_for, send_from_directory, flash, abort
-import importer, pinterest, equivalents
+import importer, pinterest, equivalents, fullbackup
 from stones_info import lore
 
 DATA = os.environ.get("DATA_DIR", "/data")
@@ -1038,16 +1038,38 @@ def zodiac():
     return render_template("zodiac.html", tiles=list(tiles.values()), facets=facets, any_filter=any(sel.values()), total=len(sign_info), reset_url="/zodiac", active=active_filters(request.args, facets, "/zodiac"))
 
 # ---------- import ----------
+@app.route("/export.xlsx")
+def export_xlsx():
+    import tempfile
+    from flask import send_file
+    d = db(); d.commit()
+    with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tf: pass
+    fullbackup.export(d, tf.name)
+    return send_file(tf.name, as_attachment=True, download_name=f"stitchgrid-export-{datetime.date.today().isoformat()}.xlsx")
+
 @app.route("/import", methods=["GET", "POST"])
 def import_sheet():
     files = sorted(os.path.basename(p) for p in glob.glob("/import/*.xlsx"))
     if request.method == "POST":
-        path = os.path.join("/import", os.path.basename(request.form["file"]))
+        up = request.files.get("upload"); tmp = None
+        if up and up.filename:   # файл от произволно място на компютъра
+            import tempfile
+            if not up.filename.lower().endswith(".xlsx"): flash("Само .xlsx файлове."); return redirect(url_for("import_sheet"))
+            with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tf: up.save(tf.name); tmp = tf.name
+            path = tmp
+        else:
+            path = os.path.join("/import", os.path.basename(request.form.get("file", "")))
         try:
+            if fullbackup.is_backup(path):
+                counts = fullbackup.restore(db(), path)
+                flash("Възстановено от пълен експорт: " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
+                return redirect(url_for("import_sheet"))
             counts = importer.run(db(), path); db().commit()
             flash("Импортирано: " + ", ".join(f"{CAT_BG.get(k, k)}: {v}" for k, v in counts.items()))
         except Exception as e:
             db().rollback(); flash(f"Неуспешен импорт: {e}")
+        finally:
+            if tmp: os.remove(tmp)
         return redirect(url_for("import_sheet"))
     return render_template("import.html", files=files)
 
