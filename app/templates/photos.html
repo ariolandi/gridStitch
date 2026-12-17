@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block body %}<h2>Снимки ({{rows|length}})</h2><div class="grid">{% for p in rows %}<div class="card"><a href="/photo/{{p.filename}}" target="_blank"><img src="/photo/{{p.filename}}"></a>
+{{p.caption or ''}}<br>{% if p.model_id %}Модел: <a href="/models/{{p.model_id}}">{{p.model}}</a>{% endif %}{% if p.material_id %}Материал: <a href="/materials/{{p.material_id}}">{{p.mkind or ''}} {{p.mcolor or ''}}</a>{% endif %}
+<form method="post" action="/photos/{{p.id}}/delete"><button class="del">изтрий</button></form></div>{% endfor %}</div>{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}{% block body %}<h2><button type="button" class="star big {{'on' if is_fav}}" data-kind="model" data-key="{{m.id}}" title="Любим">{{'★' if is_fav else '☆'}}</button> {{m.name}}</h2>
+<div class="cols"><div><form class="f" method="post" enctype="multipart/form-data">
+<label>Име</label><input name="name" value="{{m.name}}"><label>Описание</label><textarea name="description" rows="3">{{m.description or ''}}</textarea>
+<label>Статус</label><select name="status">{% for k,l in statuses.items() %}<option value="{{k}}" {{'selected' if (m.status or 'available')==k}}>{{l}}</option>{% endfor %}</select><label>Видео / линк</label><input name="video_url" value="{{m.video_url or ''}}"><label>Pinterest</label><input name="pin_url" value="{{m.pin_url or ''}}">
+<label>Схема (линк)</label><input name="scheme_url" value="{{m.scheme_url or ''}}"><label>Материали (със запетая)</label><input name="mats" value="{{m.mats or ''}}"><div id="tagpick" class="mchips" style="margin:6px 0"></div>{% if tags %}<label>Брой цветове по размер <small class="muted">(напр. 11/0 × 3)</small></label><div class="mchips" style="margin:6px 0">{% for t in tags %}<span class="mchip">{{t.tag}} × <input type="number" min="0" name="sc_n" value="{{t.n or ''}}" style="width:52px"><input type="hidden" name="sc_tag" value="{{t.tag}}"></span>{% endfor %}</div>{% endif %}
+<label>Добави снимки</label><input type="file" name="photos" multiple accept="image/*"><label>Надпис</label><input name="caption"><p><button>Запази</button></p></form>
+<div class="grid">{% for p in photos %}<div class="card"><img src="/photo/{{p.filename}}">{{p.caption or ''}}
+<form method="post" action="/photos/{{p.id}}/delete"><button class="del">изтрий</button></form></div>{% endfor %}</div></div>
+<div><h3 id="variants">Цветови вариации</h3>
+{% if tags %}<div class="mchips" style="margin-bottom:12px">{% for t in tags %}{% if t.url %}<a class="mchip" href="{{t.url}}" title="{{t.count}} материала в каталога">{{t.tag}} <small>{{t.count}}</small></a>{% else %}<span class="mchip {{'' if t.ids else 'off'}}" title="{{ 'Няма съответствие в каталога' if not t.ids else '' }}">{{t.tag}}{% if t.ids %} <small>{{t.count}}</small>{% endif %}</span>{% endif %}{% endfor %}</div>{% endif %}
+{% for v in variants %}<div class="vbox" id="v{{v.id}}">
+<form class="row" method="post" action="/variants/{{v.id}}"><input name="name" value="{{v.name}}" style="font-weight:600"><input name="note" value="{{v.note or ''}}" placeholder="бележка"><select name="status" class="stbadge inl {{v.status}}">{% for k,l in statuses.items() %}<option value="{{k}}" {{'selected' if v.status==k}}>{{l}}</option>{% endfor %}</select><select name="clasp_id" title="Закопчалка за тази разцветка" style="max-width:260px"><option value="">— закопчалка —</option>{% for c in clasps %}<option value="{{c.id}}" {{'selected' if v.clasp_id==c.id}}>{{c.kind}} · {{c.label}}</option>{% endfor %}</select><button class="ghost">Запази</button></form>
+{% if v.clasp %}<div class="clasp" style="margin:4px 0"><b>Закопчалка:</b> <a href="/materials/{{v.clasp.id}}">{{v.clasp.kind}}{% if v.clasp.color and v.clasp.color!='—' %} · {{v.clasp.color}}{% endif %}{% if v.clasp.size %} · {{v.clasp.size}} мм{% endif %}</a>{% if v.clasp.link %} · <a href="{{v.clasp.link}}" target="_blank" rel="noopener">{{v.clasp.shop or 'магазин'}} ↗</a>{% endif %}</div>{% endif %}
+{% if v.sizes %}<div class="vsizes" style="margin:6px 0">{% for z in v.sizes %}<div style="margin:3px 0"><b>{{z.tag}}</b> <small class="muted">{{z.have}} от {{z.n}} цвята</small>{% if not z.missing %} ✓{% endif %}</div>
+{% for i in range(z.missing) %}<form class="row vadd" method="post" action="/variants/{{v.id}}/materials" style="margin:2px 0"><select class="vtag" style="display:none"><option value="{{z.tag}}"></option></select><span class="muted" style="min-width:90px">{{z.tag}} · цвят {{z.have+i+1}}</span>
+<input class="selfilter" data-for="vs{{v.id}}z{{loop.index}}{{loop.index0}}{{z.tag|replace('/','_')|replace(' ','_')}}" placeholder="търси…" style="width:110px"><select id="vs{{v.id}}z{{loop.index}}{{loop.index0}}{{z.tag|replace('/','_')|replace(' ','_')}}" class="vmat" name="material_id" style="max-width:300px"></select>
+<input name="qty" type="number" step="any" placeholder="бр." style="width:70px"><input name="note" placeholder="къде"><button>+</button></form>{% endfor %}{% endfor %}</div>{% endif %}
+<table>{% for x in v.mats %}<tr><td><span class="sw" style="{{x.hex|bgcss}}"></span> <a href="/materials/{{x.mid}}">{{x.label}}</a>{% if x.note %}<br><small>{{x.note}}</small>{% endif %}</td><td>{{x.qty|int if x.qty else ''}}</td>
+<td>{% if x.steel %}<span class="qtybox" onclick="event.stopPropagation()"><label class="qb qb-have" title="налични бройки"><span>В наличност</span><input type="number" min="0" class="qtyin" data-field="qty" data-key="{{x.key}}" value="{{x.stock_qty}}"></label><label class="qb qb-buy" title="бройки за купуване"><span>За купуване</span><input type="number" min="0" class="qtyin" data-field="buy" data-key="{{x.key}}" value="{{x.stock_buy}}"></label></span>{% else %}<select class="av av-{{x.mine}} stsel" data-key="{{x.key}}" title="моята наличност">{% for k in ['in','order','out'] %}<option value="{{k}}" {{'selected' if k==x.mine}}>{{AV[k]}}</option>{% endfor %}</select>{% endif %}</td>
+<td><form method="post" action="/variants/{{v.id}}/materials/{{x.mid}}/delete"><button class="del">×</button></form></td></tr>{% else %}<tr><td class="muted">Още няма материали.</td></tr>{% endfor %}</table>
+<form class="row vadd" method="post" action="/variants/{{v.id}}/materials">
+<select class="vtag" title="Размер / вид">{% for t in tags %}<option value="{{t.tag}}" {{'' if t.ids else 'data-all=1'}}>{{t.tag}}{{ ' · '~t.count if t.ids else ' (всички)' }}</option>{% endfor %}<option value="*">Всички материали</option></select>
+<input class="selfilter" data-for="vs{{v.id}}" placeholder="търси…" style="width:110px">
+<select id="vs{{v.id}}" class="vmat" name="material_id" style="max-width:300px"></select>
+<input name="qty" type="number" step="any" placeholder="бр." style="width:70px"><input name="note" placeholder="къде (напр. акцент)"><button>+ Материал</button></form>
+<form method="post" action="/variants/{{v.id}}/delete" onsubmit="return confirm('Изтриване на вариацията?')"><button class="del">Изтрий вариацията</button></form></div>{% endfor %}
+<form class="row" method="post" action="/models/{{m.id}}/variants"><input name="name" placeholder="Нова вариация (напр. Синя)" required><input name="note" placeholder="бележка"><button>+ Вариация</button></form>
+<h3>Използвани материали</h3><table><tr><th>Материал</th><th>Бр.</th><th>€/брой</th><th>Цена</th><th></th></tr>
+{% for u in used %}<tr><td><a href="/materials/{{u.material_id}}">{{u.kind or u.brand or u.category}} {{u.color or ''}} {{u.size or ''}}</a><br><small>{{u.shop or ''}} {{u.note or ''}}</small></td>
+<td>{{u.qty|int if u.qty else ''}}</td><td>{{'%.4f'|format(u.unit_price) if u.unit_price else ''}}</td><td>{{'%.2f'|format(u.qty*u.unit_price) if u.qty and u.unit_price else ''}}</td>
+<td><form method="post" action="/models/{{m.id}}/materials/{{u.material_id}}/delete"><button class="del">×</button></form></td></tr>{% endfor %}
+<tr><th colspan="3">Общо</th><th>€ {{'%.2f'|format(total)}}</th><th></th></tr></table>
+<h4>Добави материал</h4><form class="row" method="post" action="/models/{{m.id}}/materials">
+<select name="material_id" style="max-width:100%">{% for c in choices %}<option value="{{c.id}}">{{c.label}}</option>{% endfor %}</select>
+<input name="qty" type="number" step="any" placeholder="бр." style="width:80px"><input name="note" placeholder="бележка"><button>Добави</button></form>
+<form method="post" action="/models/{{m.id}}/delete" onsubmit="return confirm('Изтриване на модела и снимките му?')"><button class="del">Изтрий модела</button></form></div></div><script>
+const TAGOPTS={{tagopts|tojson}};
+function fillMat(f){const t=f.querySelector('.vtag'),m=f.querySelector('.vmat'),o=(TAGOPTS[t.value]||TAGOPTS['*']).slice().sort((a,b)=>(a[2]==='in'?0:a[2]==='order'?1:2)-(b[2]==='in'?0:b[2]==='order'?1:2)),q=f.querySelector('.selfilter');
+ m.innerHTML=o.map(x=>'<option value="'+x[0]+'">'+(x[2]==='in'?'★ ':x[2]==='order'?'◷ ':'')+x[1].replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');q.value=''}
+document.querySelectorAll('.vadd').forEach(f=>{fillMat(f);f.querySelector('.vtag').onchange=()=>fillMat(f)});
+const mi=document.querySelector('input[name=mats]');if(mi){const box=document.getElementById('tagpick');
+ ['11/0','8/0','6/0','3mm','4mm','5mm','6mm','8mm','10mm','туин','тръбички'].forEach(t=>{const b=document.createElement('button');b.type='button';b.className='mchip pick';b.textContent='+ '+t;
+  b.onclick=()=>{const cur=mi.value.split(',').map(x=>x.trim()).filter(Boolean);if(!cur.includes(t))cur.push(t);mi.value=cur.join(', ')};box.appendChild(b)})}
+document.addEventListener('change',e=>{const b=e.target.closest('.stsel');if(!b)return;
+ fetch('/stock/json',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({key:b.dataset.key,status:b.value})}).then(r=>r.json()).then(j=>{
+  document.querySelectorAll('.stsel').forEach(x=>{if(x.dataset.key===b.dataset.key){x.value=j.status;x.className='av av-'+j.status+' stsel'}})})});
+</script>{% endblock %}

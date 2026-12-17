@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block body %}<h2>Зодии и камъни</h2>
+<div class="layout">{% include '_facets.html' %}
+<div><div class="row"><span class="count">{{tiles|length}} от {{total}} зодии</span><small>Показани са само камъни, за които има продукти; липсващите са заменени с хармонизиращ камък.</small></div>
+{% if active %}<div class="pills">{% for a in active %}<a class="pill" href="{{a.url}}" title="Махни филтъра">{% if a.hex %}<span class="sw" style="{{a.hex|bgcss}}"></span>{% endif %}<span>{{a.label}}: <b>{{a.value}}</b></span><span class="x">✕</span></a>{% endfor %}</div>{% endif %}
+<div class="ztiles">{% for t in tiles %}<div class="ztile">
+<div class="zhead"><span class="zg">{{t.glyph}}</span><div><b>{{t.name}}</b><small>{{t.meta|join(' · ')}}</small></div></div>
+<div class="zcols">{% for c in t.colors %}<div class="zc"><span class="sw" style="{{c.hex|bgcss}}" title="{{c.color}}"></span><div class="zb"><div class="zs">{% for s in c.stones %}<a href="{{s.url}}" title="{{s.kind}} · {{s.n}} продукта{% if s.metal %} · {{s.metal}}{% endif %}{% if s.was %} · заменя „{{s.was}}“{% endif %}">{{s.name}}{% if s.was %}<sup>↺</sup>{% endif %}</a>{% endfor %}</div>{% if c.metals %}<div class="zm" title="Метал">◆ {{c.metals|join(' / ')}}</div>{% endif %}</div></div>{% endfor %}</div>
+</div>{% endfor %}</div>
+{% if not tiles %}<p><i>Няма резултати при тези филтри.</i></p>{% endif %}</div></div>{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block body %}<h2>Цветове</h2>
+<p>Таблица с цветове, които се прилагат <b>автоматично</b> към всички материали по името на цвета им (напр. „жълто“ покрива „Жълто“, „жълт яспис“; всеки псевдоним е в отделно поле, с „+“ се добавя ново). При няколко съвпадения печели най-дългото. Ръчно зададен цвят в материала има предимство.</p>
+<div class="cols"><div><table><tr><th></th><th>Име</th><th>Цвят</th><th>Псевдоними</th><th>Шарен</th><th></th></tr>
+{% for r in rows %}<tr><td><span class="sw" style="{{('multi' if r.is_multi else r.hex)|bgcss}}"></span></td><td><input form="f{{r.id}}" name="name" value="{{r.name}}" style="width:110px"></td>
+<td><input type="color" value="{{r.hex}}" oninput="this.nextElementSibling.value=this.value" style="width:38px;padding:0"><input form="f{{r.id}}" name="hex" value="{{r.hex}}" style="width:76px"></td>
+<td><div class="als">{% for x in (r.aliases or '').split(',') if x.strip() %}<input form="f{{r.id}}" name="alias" value="{{x.strip()}}">{% endfor %}<button type="button" class="addal" form="f{{r.id}}" title="добави псевдоним" onclick="addAlias(this)">+</button></div></td>
+<td style="text-align:center"><input type="checkbox" form="f{{r.id}}" name="multi" value="1" {{'checked' if r.is_multi}} title="многоцветен — показва се като шарено кръгче"></td>
+<td style="white-space:nowrap"><button form="f{{r.id}}" name="act" value="save">Запази</button> <button class="del" form="f{{r.id}}" name="act" value="delete" onclick="return confirm('Изтриване?')">×</button></td></tr>{% endfor %}
+<tr><td>+</td><td><input form="fnew" name="name" placeholder="ново име" required style="width:110px"></td>
+<td><input type="color" value="#cccccc" oninput="this.nextElementSibling.value=this.value" style="width:38px;padding:0"><input form="fnew" name="hex" value="#cccccc" style="width:76px"></td>
+<td><div class="als"><input form="fnew" name="alias" placeholder="псевдоним"><button type="button" class="addal" form="fnew" title="добави псевдоним" onclick="addAlias(this)">+</button></div></td><td style="text-align:center"><input type="checkbox" form="fnew" name="multi" value="1" title="многоцветен"></td><td><button form="fnew" name="act" value="save">Добави</button></td></tr></table>
+{% for r in rows %}<form id="f{{r.id}}" method="post"><input type="hidden" name="id" value="{{r.id}}"></form>{% endfor %}<form id="fnew" method="post"></form>
+<h4>Добави много наведнъж</h4><form method="post"><input type="hidden" name="act" value="bulk">
+<textarea name="bulk" rows="6" style="width:100%;box-sizing:border-box" placeholder="по един цвят на ред:  име;#hex;псевдоним1,псевдоним2&#10;(вместо #hex напиши „шарено“ за многоцветен)&#10;(може и да поставиш колони от таблица)&#10;изумруд;#2f8f6b;изумруден"></textarea>
+<p><button>Запази всички</button></p></form></div>
+<div><h3>Цветове без съвпадение ({{n_unmatched}})</h3><p><small>Цветове от материалите, които още не са покрити. Натисни, за да ги добавиш като нов цвят или псевдоним.</small></p>
+<table><tr><th>Цвят в материалите</th><th>Бр.</th></tr>{% for c,n in unmatched %}<tr><td><a href="#" onclick="document.querySelector('input[placeholder=&quot;ново име&quot;]').value=this.textContent;window.scrollTo(0,0);return false">{{c}}</a></td><td>{{n}}</td></tr>
+{% else %}<tr><td colspan="2"><i>Всичко е покрито.</i></td></tr>{% endfor %}</table></div></div><style>.als{display:flex;flex-wrap:wrap;gap:3px;max-width:230px;align-items:center}.als input{width:76px}.addal{padding:0 8px;line-height:1.4;font-weight:700}</style>
+<script>function addAlias(b){var i=document.createElement('input');i.name='alias';i.setAttribute('form',b.getAttribute('form'));b.parentNode.insertBefore(i,b);i.focus()}</script>{% endblock %}

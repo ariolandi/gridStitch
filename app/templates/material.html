@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block body %}
+<h2>{{ 'Редакция на материал' if m else 'Нов материал' }}</h2>
+<div class="cols"><form class="f" method="post" enctype="multipart/form-data">
+<label>Категория</label><select name="category">{% for c in cats %}<option value="{{c}}" {{'selected' if (m and m.category==c) or (not m and c==default_cat)}}>{{c|bg}}</option>{% endfor %}</select>
+{% for k,l in [('kind','Вид камък / перла'),('brand','Бранд'),('code','Код'),('shape','Форма'),('size','Размер'),('pack_price','Цена на опаковка (€)'),('pack_qty','Бройки в опаковка'),('link','Линк'),('origin','Произход / материал'),('checked_on','Цена проверена на'),('notes','Бележки')] %}
+<label>{{l}}</label><input name="{{k}}" value="{{m[k] if m and m[k] is not none else ''}}">{% endfor %}
+<label>Цвят</label>
+<div class="row" style="flex-wrap:nowrap"><span class="sw" id="cprev" style="flex:none;width:28px;height:28px"></span>
+<select name="color_id" id="csel" style="flex:1">
+<option value="" data-bg="{{auto_hex|bgcss}}">— автоматично{% if m and m.color %} по „{{m.color}}“{% endif %}{% if auto_hex %}{{ ' (многоцветен)' if auto_hex=='multi' }}{% else %} (няма съвпадение){% endif %} —</option>
+{% for c in colors %}<option value="{{c[0]}}" data-bg="{{c[2]|bgcss}}" {{'selected' if m and m.color_id==c[0]}}>{{c[1]}}{{ ' (шарено)' if c[2]=='multi' }}</option>{% endfor %}</select></div>
+<small>Цветовете се управляват в <a href="/colors">таблицата „Цветове“</a>.{% if m and m.color %} Име от магазина: <b>{{m.color}}</b>{% endif %}</small>
+<input type="hidden" name="color" value="{{m.color if m and m.color else ''}}">
+<script>const cs=document.getElementById("csel"),cp=document.getElementById("cprev");const up=()=>cp.style.cssText="flex:none;width:28px;height:28px;"+cs.selectedOptions[0].dataset.bg;cs.onchange=up;up()</script>
+<label>Магазин</label><select name="shop_id"><option value=""></option>{% for s in shops %}<option value="{{s.id}}" {{'selected' if m and m.shop_id==s.id}}>{{s.name}}</option>{% endfor %}</select>
+<label>Добави снимки</label><input type="file" name="photos" multiple accept="image/*"><label>Надпис</label><input name="caption">
+<input type="hidden" name="next" value="{{nxt}}"><p><button>Запази</button> <button name="stay" value="1" class="ghost">Запази и остани</button> <a href="{{nxt}}">Отказ</a></p></form>
+<div>{% if m %}<h3>Снимки</h3><div class="grid">{% for p in photos %}<div class="card"><img src="/photo/{{p.filename}}">{{p.caption or ''}}
+<form method="post" action="/photos/{{p.id}}/delete"><button class="del">изтрий</button></form></div>{% endfor %}</div>
+<h3>Използван в модели</h3><ul>{% for u in used %}<li><a href="/models/{{u.id}}">{{u.name}}</a></li>{% endfor %}</ul>
+<form method="post" action="/materials/{{m.id}}/delete" onsubmit="return confirm('Изтриване?')"><button class="del">Изтрий материала</button></form>{% endif %}</div></div>{% endblock %}

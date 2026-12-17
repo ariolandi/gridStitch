@@ -1,0 +1,8 @@
+<form class="side" method="get" id="ff">{% if cat is defined %}<input type="hidden" name="cat" value="{{cat}}">{% endif %}{% if q %}<input type="hidden" name="q" value="{{q}}">{% endif %}{% if view is defined and view=='cards' %}<input type="hidden" name="view" value="cards">{% endif %}
+<div class="hd"><b>Филтри</b>{% if any_filter %}<a href="{{reset_url}}">изчисти всички</a>{% endif %}</div>
+{% for f in facets %}<details {{'open' if f.active or f.pinned or loop.index<=3}} {{'class=pinned' if f.pinned}}><summary>{{f.label}} {% if f.active %}<span class="dot">●</span>{% endif %}</summary><div class="opts">
+{% if f.chips %}<div class="chips">{% for o in f.options %}<label class="chip {{'zero' if not o.count}}" title="{{o.label}} · {{o.count}}"><input type="checkbox" name="{{f.param}}" value="{{o.value}}" {{'checked' if o.checked}} onchange="document.getElementById('ff').submit()">
+<span class="c {{'t' if f.param!='color'}}">{% if f.param=='color' %}<span class="sw" style="{{o.hex|bgcss}}"></span>{% endif %}{{o.label}} <i>{{o.count}}</i></span></label>{% endfor %}</div>
+{% else %}{% for o in f.options %}<label class="opt {{'zero' if not o.count}}"><input type="checkbox" name="{{f.param}}" value="{{o.value}}" {{'checked' if o.checked}} onchange="document.getElementById('ff').submit()">{{o.label}}<span class="n">{{o.count}}</span></label>{% endfor %}{% endif %}
+</div></details>{% endfor %}
+</form>

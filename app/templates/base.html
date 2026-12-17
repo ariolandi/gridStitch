@@ -1,0 +1,24 @@
+<!doctype html><html lang="bg"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>stitchGrid</title><link rel="stylesheet" href="/static/style.css?v=1797347996">
+<script>document.addEventListener("input",e=>{const i=e.target;if(!i.classList.contains("selfilter"))return;const s=document.getElementById(i.dataset.for),q=i.value.toLowerCase();
+for(const o of s.options)o.hidden=q&&!o.text.toLowerCase().includes(q);const v=[...s.options].find(o=>!o.hidden);if(v)s.value=v.value})</script>
+{% macro link(href, text, prefix=None) %}<a class="l {{'on' if request.path.startswith(prefix or href)}}" href="{{href}}">{{text}}</a>{% endmacro %}
+<nav><a class="brand" href="/"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="9" cy="10" r="7" fill="#a63d6a"/><circle cx="21" cy="10" r="7" fill="#c9993a"/><circle cx="15" cy="21" r="7" fill="#3a8f8a"/>
+<circle cx="7" cy="7.5" r="2" fill="#fff" opacity=".55"/><circle cx="19" cy="7.5" r="2" fill="#fff" opacity=".55"/><circle cx="13" cy="18.5" r="2" fill="#fff" opacity=".55"/></svg>stitchGrid</a>
+<div class="scroll">{{ link("/materials","Материали") }}{{ link("/colors","Цветове") }}{{ link("/zodiac","Зодии") }}{{ link("/shops","Магазини") }}{{ link("/order","Поръчка") }}<span class="sep"></span>
+{{ link("/models","Модели") }}{{ link("/patterns","Схеми") }}</div><span class="grow"></span>{% if stock_status %}<small class="stockst" title="Обновява се автоматично при първото отваряне за деня">{{stock_status}}</small>{% endif %}{{ link("/import","Импорт") }}</nav>
+<main>{% for m in get_flashed_messages() %}<div class="flash">{{m}}</div>{% endfor %}{% block body %}{% endblock %}</main>
+<script>
+function toggleCard(c){const g=c.parentNode,old=g.querySelector('.cpanel'),same=old&&old.dataset.for===c.id;
+ if(old)old.remove();g.querySelectorAll('.bcard.sel').forEach(x=>x.classList.remove('sel'));if(same)return;
+ c.classList.add('sel');const top=c.offsetTop;let last=c;
+ for(let n=c.nextElementSibling;n&&n.classList.contains('bcard')&&n.offsetTop===top;n=n.nextElementSibling)last=n;
+ const p=document.createElement('div');p.className='cpanel';p.dataset.for=c.id;p.innerHTML=c.querySelector('.dd').innerHTML;last.after(p);p.scrollIntoView({block:'nearest',behavior:'smooth'})}
+document.addEventListener('click',e=>{const c=e.target.closest('.bcard.prodc');if(c&&!e.target.closest('a,button,select,form'))toggleCard(c)});
+(()=>{const h=location.hash;if(h.startsWith("#prod-")){const d=document.querySelector(h);if(d){if(d.classList.contains('bcard'))toggleCard(d);else{d.open=true;d.scrollIntoView({block:"center"})}}}})()
+</script>
+<script>document.addEventListener("click",e=>{const b=e.target.closest(".star");if(!b)return;e.preventDefault();e.stopPropagation();
+fetch("/fav",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({kind:b.dataset.kind,key:b.dataset.key})})
+.then(r=>r.json()).then(j=>{document.querySelectorAll(".star").forEach(x=>{if(x.dataset.kind===b.dataset.kind&&x.dataset.key===b.dataset.key){x.classList.toggle("on",j.fav);x.textContent=j.fav?"★":"☆"}})})},true)</script>
+<script>document.addEventListener("click",e=>{if(e.target.closest("form.stk"))e.preventDefault()},true)</script><script>document.addEventListener("change",e=>{const i=e.target.closest(".qtyin");if(!i)return;const f=new FormData();f.append("key",i.dataset.key);f.append("field",i.dataset.field);f.append("qty",i.value||0);fetch("/stockqty",{method:"POST",body:f}).then(r=>r.json()).then(j=>{document.querySelectorAll(".qtyin").forEach(x=>{if(x.dataset.key===i.dataset.key&&x.dataset.field===j.field)x.value=j.qty})})});</script>
+</html>

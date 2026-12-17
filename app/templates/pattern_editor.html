@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} – StitchGrid</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.4 "Segoe UI",Arial,sans-serif;color:#2b2b2b;background:#e9e6f0;display:flex;height:100vh}
+  aside{width:310px;flex:none;background:#fff;border-right:1px solid #d8d4e2;padding:14px;overflow:auto}
+  h1{font-size:18px;margin:0 0 10px;color:#5b3a9b}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#7a7488;margin:16px 0 6px}
+  label{display:block;font-size:12px;color:#555;margin-bottom:6px}
+  input[type=text],input[type=number],select,textarea{width:100%;padding:6px 8px;border:1px solid #c9c4d6;border-radius:6px;font:inherit;background:#fff}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{font:inherit;padding:7px 10px;border:1px solid #c9c4d6;background:#fff;border-radius:6px;cursor:pointer}
+  button:hover{background:#f3f0fa}
+  button.primary{background:#5b3a9b;color:#fff;border-color:#5b3a9b;width:100%;padding:10px;font-weight:600}
+  button.primary:hover{background:#4a2e82}
+  .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .tools button.on{background:#5b3a9b;color:#fff;border-color:#5b3a9b}
+  .palette{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .sw{aspect-ratio:1;border:2px solid #fff;outline:1px solid #bbb;border-radius:4px;cursor:pointer;padding:0}
+  .sw.sel{outline:3px solid #5b3a9b}
+  .hint{font-size:12px;color:#777;margin-top:6px}
+  #status{font-size:12px;margin-top:8px;color:#b00020;min-height:16px}
+  main{flex:1;overflow:auto;padding:20px;display:flex}
+  #zbar{position:fixed;right:24px;top:14px;display:flex;gap:4px;background:#fff;border:1px solid #c9c4d6;border-radius:8px;padding:4px;box-shadow:0 2px 8px rgba(0,0,0,.2);z-index:5}
+  #zbar button{min-width:34px;padding:4px 8px}
+  #zlabel{min-width:52px}
+  canvas{margin:auto;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.25);touch-action:none;display:block;flex:none}
+  .zoom{display:flex;align-items:center;gap:8px}
+  dialog{border:1px solid #bbb;border-radius:10px;padding:16px;width:320px}
+  dialog::backdrop{background:rgba(0,0,0,.3)}
+  dialog textarea{height:90px;resize:vertical}
+  .btns{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+  .danger{color:#b00020}
+  .pgs{display:flex;flex-wrap:wrap;gap:4px}
+  .pgs button{min-width:34px;padding:4px 8px}
+  .pgs button.on{background:#5b3a9b;color:#fff;border-color:#5b3a9b}
+  .tip{font-size:12px;background:#f3f0fa;border-radius:6px;padding:8px;color:#444}
+  .tip b{color:#5b3a9b}
+</style>
+</head>
+<body>
+<aside>
+  <h1>StitchGrid</h1>
+  <div class="hint" style="margin:-4px 0 10px"><a href="/patterns" target="_top">← Всички схеми</a> · <span id="saveState">Запазено</span></div>
+  <label>Отвори друга схема
+    <select id="switch"><option value="">— избери —</option>{% for p in others %}<option value="{{p.id}}">{{p.title}} ({{p.pages}} стр.)</option>{% endfor %}</select>
+  </label>
+  <label>Заглавие
+    <input type="text" id="title" placeholder="Име на схемата">
+  </label>
+
+  <h2>Страници</h2>
+  <div class="pgs" id="pages"></div>
+  <div class="row" style="margin-top:6px">
+    <button id="dupPage">Дублирай</button>
+    <button id="delPage" class="danger">Изтрий страница</button>
+  </div>
+  <h2>Файл</h2>
+  <div class="row">
+    <button id="saveFile">💾 Запази</button>
+    <button id="openFile">📂 Отвори</button>
+  </div>
+  <input type="file" id="fileIn" accept=".json,application/json" hidden>
+  <div class="hint">Схемата се запазва автоматично в приложението (и при напускане на страницата). Файлът е за архив и прехвърляне.</div>
+
+  <h2>Мрежа</h2>
+  <div class="row">
+    <label>Колони <input type="number" id="cols" min="1" max="80"></label>
+    <label>Редове <input type="number" id="rows" min="1" max="150"></label>
+  </div>
+  <div class="row">
+    <label>Подредба
+      <select id="mode">
+        <option value="straight">Права</option>
+        <option value="brick">Зигзаг – редове</option>
+        <option value="peyote">Зигзаг – колони</option>
+      </select>
+    </label>
+    <label>Лист A4
+      <select id="orient">
+        <option value="p">Портрет</option>
+        <option value="l">Пейзаж</option>
+      </select>
+    </label>
+  </div>
+  <label>Съотношение ширина/височина на квадрата
+    <input type="number" id="ratio" min="0.3" max="3" step="0.05">
+  </label>
+  <div class="hint">Квадратите автоматично се побират на листа.</div>
+
+  <h2>Размер на гривна</h2>
+  <div class="row">
+    <label>Мъниста (мм)
+      <input type="number" id="bead" min="1" max="6" step="0.1">
+    </label>
+    <label>Тип
+      <select id="btype">
+        <option value="clasp">Със закопчалка</option>
+        <option value="tube">Цилиндър (без закопчалка)</option>
+      </select>
+    </label>
+  </div>
+  <div id="sizeTip" class="tip"></div>
+  <div class="row" style="margin-top:6px">
+    <button id="setF">Задай за дамска</button>
+    <button id="setM">Задай за мъжка</button>
+  </div>
+
+  <h2>Симетрия</h2>
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="showMid"> Покажи средна ос</label>
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="axV"> Вертикална огледална ос</label>
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="axH"> Хоризонтална огледална ос</label>
+  <button id="axCenter" style="width:100%">Центрирай осите</button>
+  <div class="hint">Дръпнете кръгчето в края на оста, за да я преместите. Всичко, което рисувате, се отразява от другата страна. Оста "залепва" на половин клетка.</div>
+
+  <h2>Инструмент</h2>
+  <div class="tools">
+    <button data-tool="paint" class="on">Рисуване</button>
+    <button data-tool="erase">Гума</button>
+    <button data-tool="brush">Четка</button>
+    <button data-tool="arrow">Стрелка</button>
+    <button data-tool="image">Картинка</button>
+    <button data-tool="comment">Коментар</button>
+  </div>
+  <div class="hint" id="toolHint"></div>
+
+  <h2>Цветове</h2>
+  <div class="palette" id="palette"></div>
+  <label style="margin-top:8px">Име на избрания цвят
+    <input type="text" id="colorName">
+  </label>
+  <div class="row">
+    <input type="color" id="newColor" value="#ff00aa" style="width:100%;height:34px;padding:2px">
+    <button id="addColor">+ Добави цвят</button>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <button id="editColor" title="Сменя избрания цвят с цвета от избирателя горе">✎ Промени избрания</button>
+    <button id="delColor" title="Изтрива избрания цвят от палитрата">🗑 Изтрий избрания</button>
+  </div>
+
+  <h2>Действия</h2>
+  <div class="row" style="margin-bottom:8px">
+    <button id="undo">↶ Отмяна</button>
+    <button id="clear" class="danger">Изчисти</button>
+  </div>
+  <button class="primary" id="pdf">Изтегли PDF</button>
+  <div id="status"></div>
+</aside>
+
+<div id="zbar"><button id="zout" title="Намали">−</button><button id="zlabel" title="Върни на 100%">100%</button><button id="zin" title="Увеличи">+</button><button id="zfit" title="Побери в екрана">Побери</button></div>
+<main><canvas id="cv"></canvas></main>
+
+<dialog id="dlg">
+  <label>Текст на коментара<textarea id="dlgText"></textarea></label>
+  <div class="btns">
+    <button id="dlgDel" class="danger">Изтрий</button>
+    <button id="dlgCancel">Отказ</button>
+    <button id="dlgOk" class="primary" style="width:auto">Запази</button>
+  </div>
+</dialog>
+<dialog id="dlgA">
+  <label>Текст на стрелката<textarea id="dlgAText"></textarea></label>
+  <div class="btns">
+    <button id="dlgAClr" class="danger">Без текст</button>
+    <button id="dlgACancel">Отказ</button>
+    <button id="dlgAOk" class="primary" style="width:auto">Запази</button>
+  </div>
+</dialog>
+
+<script>
+const PID={{pid}}, INITIAL={{data|tojson}}, INITIAL_TITLE={{title|tojson}};
+</script>
+<script>
+{% raw %}
+"use strict";
+// ---------- Данни ----------
+const BASE_PALETTE = [
+  ["Бяло","#ffffff"],["Черно","#111111"],["Сиво","#9e9e9e"],["Тъмносиво","#555555"],["Сребристо","#c0c0c0"],
+  ["Червено","#d32f2f"],["Тъмночервено","#8e1b1b"],["Розово","#f48fb1"],["Циклама","#c2185b"],["Оранжево","#fb8c00"],
+  ["Праскова","#ffb98a"],["Жълто","#fdd835"],["Златно","#c9a227"],["Светлозелено","#9ccc65"],["Зелено","#388e3c"],
+  ["Тъмнозелено","#1b5e20"],["Мента","#80cbc4"],["Тюркоазено","#00acc1"],["Светлосиньо","#64b5f6"],["Синьо","#1e63c6"],
+  ["Тъмносиньо","#0d2a6b"],["Лилаво","#7b1fa2"],["Люляково","#b39ddb"],["Кафяво","#6d4c41"],["Бежово","#e0c9a6"]
+].map(([name,hex])=>({name,hex}));
+
+const S = {
+  title:"Моята схема", bead:2, btype:"clasp", cols:20, rows:30, mode:"straight", orient:"p", ratio:1,
+  palette: JSON.parse(JSON.stringify(BASE_PALETTE)),
+  cells:[], comments:[], free:[], arrows:[], pics:[], imgData:{}, pages:[], cur:0,
+  axes:{v:false,vk:20,h:false,hk:30}, showMid:true
+};
+let selPic=null, tool="paint", sel=1, zoom=1, undoStack=[];
+const MARGIN=10, TITLE_H=12;
+const IMGC=new Map();
+function getImg(id){
+  let im=IMGC.get(id);
+  if(!im){im=new Image(); im.onload=()=>render(); im.src=S.imgData[id]||""; IMGC.set(id,im);}
+  return im;
+}
+
+const $=id=>document.getElementById(id);
+const cv=$("cv"), ctx=cv.getContext("2d");
+
+function emptyCells(r,c){return Array.from({length:r},()=>Array(c).fill(null));}
+function resizeCells(){
+  const old=S.cells, n=emptyCells(S.rows,S.cols);
+  for(let r=0;r<Math.min(S.rows,old.length);r++)
+    for(let c=0;c<Math.min(S.cols,(old[r]||[]).length);c++) n[r][c]=old[r][c];
+  S.cells=n;
+}
+const PAGE_KEYS=["cols","rows","mode","orient","ratio","cells","comments","free","arrows","pics","axes"];
+function pick(){const o={}; PAGE_KEYS.forEach(k=>o[k]=S[k]); return o;}
+function stash(){S.pages[S.cur]=pick();}
+const plainComments=cs=>cs.map(({tx,ty,bx,by,text})=>({tx,ty,bx,by,text}));
+function serialize(){
+  stash();
+  const ids=new Set(S.pages.flatMap(p=>(p.pics||[]).map(q=>q.id))), imgs={};
+  for(const id of ids) if(S.imgData[id]) imgs[id]=S.imgData[id];
+  return {format:"stitchgrid",version:1,imgs,showMid:S.showMid,title:S.title,bead:S.bead,btype:S.btype,palette:S.palette,cur:S.cur,
+    pages:S.pages.map(p=>({...p,comments:plainComments(p.comments)}))};
+}
+// ---------- Запазване в приложението (автоматично) ----------
+const SAVE_URL="/api/patterns/"+PID;
+let dirty=false, saveTimer=null;
+function setState(t){const e=$("saveState"); if(e) e.textContent=t;}
+function makeThumb(){
+  try{
+    const p=page(), sc=1.4, c=document.createElement("canvas"); c.width=Math.round(p.w*sc); c.height=Math.round(p.h*sc);
+    draw(c.getContext("2d"),sc,false); return c.toDataURL("image/jpeg",0.6);
+  }catch(e){return null;}
+}
+function flush(leaving){
+  if(!dirty) return; dirty=false; clearTimeout(saveTimer);
+  const body=JSON.stringify({data:serialize(),thumb:leaving?null:makeThumb()});
+  const H={"Content-Type":"application/json"};
+  if(leaving){
+    let ok=false;
+    if(body.length<60000&&navigator.sendBeacon){try{ok=navigator.sendBeacon(SAVE_URL,new Blob([body],{type:"application/json"}));}catch(e){}}
+    if(!ok){try{const x=new XMLHttpRequest(); x.open("POST",SAVE_URL,false); x.setRequestHeader("Content-Type","application/json"); x.send(body);}catch(e){}}
+    return;
+  }
+  setState("Записване…");
+  fetch(SAVE_URL,{method:"POST",headers:H,body}).then(r=>{if(!r.ok) throw 0; setState("Запазено");}).catch(()=>{dirty=true; setState("⚠ Не е запазено");});
+}
+function save(){dirty=true; setState("Има промени…"); clearTimeout(saveTimer); saveTimer=setTimeout(()=>flush(false),800);}
+window.addEventListener("pagehide",()=>flush(true));
+window.addEventListener("beforeunload",()=>flush(true));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden") flush(true);});
+function clampInt(v,a,b,def){v=Math.round(+v); return isNaN(v)?def:Math.max(a,Math.min(b,v));}
+function normPage(pg,n,ids){
+  if(!pg||typeof pg!=="object") pg={};
+  const cols=clampInt(pg.cols,1,80,20), rows=clampInt(pg.rows,1,150,30), cells=emptyCells(rows,cols);
+  if(Array.isArray(pg.cells)) for(let r=0;r<Math.min(rows,pg.cells.length);r++){
+    const row=pg.cells[r]; if(!Array.isArray(row)) continue;
+    for(let c=0;c<Math.min(cols,row.length);c++){const v=row[c]; cells[r][c]=Number.isInteger(v)&&v>=0&&v<n?v:null;}
+  }
+  const comments=Array.isArray(pg.comments)?pg.comments.slice(0,200).filter(c=>c&&typeof c==="object")
+    .map(c=>({tx:+c.tx||0,ty:+c.ty||0,bx:+c.bx||0,by:+c.by||0,text:String(c.text||"").slice(0,500)})):[];
+  const num=v=>Math.max(-50,Math.min(400,+v||0));
+  const free=Array.isArray(pg.free)?pg.free.slice(0,5000).filter(b=>b&&Number.isInteger(b.c)&&b.c>=0&&b.c<n).map(b=>({x:num(b.x),y:num(b.y),c:b.c})):[];
+  const arrows=Array.isArray(pg.arrows)?pg.arrows.slice(0,500).filter(a=>a&&typeof a==="object").map(a=>({x1:num(a.x1),y1:num(a.y1),x2:num(a.x2),y2:num(a.y2),text:String(a.text||"").slice(0,200)})):[];
+  const pics=Array.isArray(pg.pics)?pg.pics.slice(0,30).filter(q=>q&&ids&&ids.has(q.id)).map(q=>({id:String(q.id),x:num(q.x),y:num(q.y),w:Math.max(2,Math.min(400,+q.w||20)),h:Math.max(2,Math.min(400,+q.h||20))})):[];
+  const ax=pg.axes&&typeof pg.axes==="object"?pg.axes:{};
+  return {cols,rows,cells,comments,free,arrows,pics,
+    axes:{v:!!ax.v,vk:clampInt(ax.vk,0,2*cols+1,cols),h:!!ax.h,hk:clampInt(ax.hk,0,2*rows+1,rows)},
+    mode:["straight","brick","peyote"].includes(pg.mode)?pg.mode:"straight",
+    orient:pg.orient==="l"?"l":"p",
+    ratio:Math.max(0.3,Math.min(3,+pg.ratio||1))};
+}
+// Проверява и прилага проект (нищо не се променя, ако е невалиден)
+function applyProject(d){
+  if(!d||typeof d!=="object") return false;
+  const raw=Array.isArray(d.pages)&&d.pages.length?d.pages:(Array.isArray(d.cells)?[d]:null);
+  if(!raw||raw.length>50) return false;
+  let pal=S.palette;
+  if(d.palette!==undefined){
+    if(!Array.isArray(d.palette)||!d.palette.length||d.palette.length>200) return false;
+    if(!d.palette.every(c=>c&&typeof c.name==="string"&&/^#[0-9a-f]{6}$/i.test(c.hex))) return false;
+    pal=d.palette.map(c=>({name:c.name.slice(0,40),hex:c.hex}));
+  }
+  const imgData={};
+  if(d.imgs&&typeof d.imgs==="object") for(const [k,v] of Object.entries(d.imgs)) if(typeof v==="string"&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(v)) imgData[k]=v;
+  const ids=new Set(Object.keys(imgData));
+  const pages=raw.map(pg=>normPage(pg,pal.length,ids));
+  S.palette=pal; S.pages=pages; S.imgData=imgData; IMGC.clear();
+  if(typeof d.title==="string") S.title=d.title.slice(0,100);
+  S.bead=Math.max(1,Math.min(6,+d.bead||S.bead)); if(d.btype==="clasp"||d.btype==="tube") S.btype=d.btype;
+  if(typeof d.showMid==="boolean") S.showMid=d.showMid;
+  S.cur=clampInt(d.cur,0,pages.length-1,0);
+  Object.assign(S,S.pages[S.cur]);
+  return true;
+}
+function load(){
+  if(INITIAL){try{applyProject(INITIAL);}catch(e){}} else S.title=INITIAL_TITLE||S.title;
+  if(!S.pages.length){S.cells=emptyCells(S.rows,S.cols); S.pages=[pick()]; S.cur=0;}
+}
+
+// ---------- Страници ----------
+function setPage(i){
+  stash(); selPic=null; S.cur=i; Object.assign(S,S.pages[i]); undoStack=[]; syncUI(); render(); save();
+}
+function newPageObj(){return {cols:S.cols,rows:S.rows,mode:S.mode,orient:S.orient,ratio:S.ratio,cells:emptyCells(S.rows,S.cols),comments:[],free:[],arrows:[],pics:[],axes:{...S.axes}};}
+function addPage(){
+  if(S.pages.length>=50) return;
+  stash(); S.pages.splice(S.cur+1,0,newPageObj()); setPage(S.cur+1);
+}
+function dupPage(){
+  if(S.pages.length>=50) return;
+  stash(); const c=JSON.parse(JSON.stringify({...S.pages[S.cur],comments:plainComments(S.comments)}));
+  S.pages.splice(S.cur+1,0,c); setPage(S.cur+1);
+}
+function delPage(){
+  if(S.pages.length<2||!confirm("Да изтрия ли страница "+(S.cur+1)+"?")) return;
+  S.pages.splice(S.cur,1); S.cur=Math.min(S.cur,S.pages.length-1);
+  Object.assign(S,S.pages[S.cur]); undoStack=[]; syncUI(); render(); save();
+}
+function buildPages(){
+  const el=$("pages"); el.innerHTML="";
+  S.pages.forEach((_,i)=>{
+    const b=document.createElement("button"); b.textContent=i+1; b.className=i===S.cur?"on":"";
+    b.title="Страница "+(i+1); b.onclick=()=>{if(i!==S.cur) setPage(i);}; el.appendChild(b);
+  });
+  const a=document.createElement("button"); a.textContent="+"; a.title="Нова страница"; a.onclick=addPage; el.appendChild(a);
+  $("delPage").disabled=S.pages.length<2;
+}
+
+// ---------- Отмяна ----------
+function snap(){
+  const s=JSON.stringify({cells:S.cells,comments:S.comments,free:S.free,arrows:S.arrows,pics:S.pics,cols:S.cols,rows:S.rows,palette:S.palette});
+  if(undoStack[undoStack.length-1]!==s){undoStack.push(s); if(undoStack.length>60) undoStack.shift();}
+}
+function undo(){
+  const s=undoStack.pop(); if(!s) return; selPic=null;
+  Object.assign(S,JSON.parse(s)); syncUI(); render(); save();
+}
+
+// ---------- Геометрия (мм) ----------
+function page(){return S.orient==="p"?{w:210,h:297}:{w:297,h:210};}
+function usedColors(){
+  const cnt=new Map();
+  for(const row of S.cells) for(const v of row) if(v!=null) cnt.set(v,(cnt.get(v)||0)+1);
+  for(const b of S.free) cnt.set(b.c,(cnt.get(b.c)||0)+1);
+  return [...cnt.entries()].sort((a,b)=>a[0]-b[0]);
+}
+function legendMetrics(n){
+  const p=page(), colW=62, perRow=Math.max(1,Math.floor((p.w-2*MARGIN)/colW));
+  const rows=Math.ceil(n/perRow);
+  return {colW,perRow,h:n? 8+rows*6.5 : 0};
+}
+function layout(){
+  const p=page(), used=usedColors(), lg=legendMetrics(used.length);
+  const gy=MARGIN+TITLE_H, availW=p.w-2*MARGIN;
+  const availH=p.h-MARGIN-gy-lg.h-(lg.h?8:0);
+  const ratio=S.ratio;
+  const hg=S.mode==="brick"?1.6:1; // повече разстояние между колоните при разминати редове
+  const wu=(S.cols+(S.mode==="brick"?0.5:0))*ratio*hg;
+  const vf=S.mode==="brick"?0.85:1; // редовете по-близко при разминати редове
+  const hu=(S.rows-1)*vf+1+(S.mode==="peyote"?0.5:0);
+  let k=Math.min(availW/wu, availH/hu);
+  k=Math.max(0.5,Math.min(k,20));
+  const ch=k*vf, cw=k*ratio*hg, d=Math.min(k,k*ratio*hg), gw=wu*k, gh=hu*k;
+  const gx=Math.max(MARGIN,(p.w-gw)/2);
+  const ly=gy+gh+8;
+  return {p,used,lg,gx,gy,cw,ch,d,gw,gh,ly,tooBig:availH<=0||k<=0.5};
+}
+function cellRect(L,r,c){
+  let x=L.gx+c*L.cw, y=L.gy+r*L.ch;
+  if(S.mode==="brick"&&r%2) x+=L.cw/2;
+  if(S.mode==="peyote"&&c%2) y+=L.ch/2;
+  return {x,y,w:L.cw,h:L.ch};
+}
+function hitCell(L,x,y){
+  let r,c;
+  if(S.mode==="peyote"){
+    c=Math.floor((x-L.gx)/L.cw);
+    r=Math.floor((y-L.gy-(c%2?L.ch/2:0))/L.ch);
+  }else{
+    r=Math.floor((y-L.gy)/L.ch);
+    c=Math.floor((x-L.gx-(S.mode==="brick"&&r%2?L.cw/2:0))/L.cw);
+  }
+  if(r<0||c<0||r>=S.rows||c>=S.cols) return null;
+  return {r,c};
+}
+
+// ---------- Рисуване ----------
+const FONT='"Segoe UI",Arial,sans-serif';
+function measureComment(c){
+  ctx.font=`3.4px ${FONT}`;
+  const maxW=42, lines=[];
+  for(const para of String(c.text).split("\n")){
+    let cur="";
+    for(const word of para.split(/\s+/)){
+      const t=cur?cur+" "+word:word;
+      if(ctx.measureText(t).width>maxW&&cur){lines.push(cur);cur=word;} else cur=t;
+    }
+    lines.push(cur);
+  }
+  const w=Math.max(...lines.map(l=>ctx.measureText(l).width))+4;
+  c._lines=lines; c._w=w; c._h=lines.length*4.3+3;
+}
+function draw(g,s,guides){
+  const L=layout(), p=L.p;
+  g.setTransform(s,0,0,s,0,0);
+  g.fillStyle="#fff"; g.fillRect(0,0,p.w,p.h);
+  g.textBaseline="alphabetic";
+  // заглавие
+  g.fillStyle="#222"; g.font=`bold 6px ${FONT}`; g.textAlign="left";
+  g.fillText(S.title||"",MARGIN,MARGIN+6);
+  if(S.pages.length>1){g.font=`3.5px ${FONT}`; g.fillStyle="#666"; g.textAlign="right";
+    g.fillText(`стр. ${S.cur+1}/${S.pages.length}`,p.w-MARGIN,MARGIN+6); g.textAlign="left";}
+  // клетки
+  g.lineWidth=Math.max(0.15,L.d*0.06); g.strokeStyle="#c4c4c4";
+  for(let r=0;r<S.rows;r++)for(let c=0;c<S.cols;c++){
+    const q=cellRect(L,r,c), v=S.cells[r][c], ins=g.lineWidth/2+L.d*0.03;
+    g.beginPath(); g.arc(q.x+q.w/2,q.y+(S.mode==="brick"?L.d/2:q.h/2),Math.max(0.1,L.d/2-ins),0,Math.PI*2);
+    if(v!=null){g.fillStyle=S.palette[v]?S.palette[v].hex:"#fff"; g.fill();}
+    g.stroke();
+  }
+  // свободни мъниста (не са свързани с решетката)
+  for(const b of S.free){
+    const ins=g.lineWidth/2+L.d*0.03;
+    g.beginPath(); g.arc(b.x,b.y,Math.max(0.1,L.d/2-ins),0,Math.PI*2);
+    g.fillStyle=S.palette[b.c]?S.palette[b.c].hex:"#fff"; g.fill(); g.stroke();
+  }
+  // картинки
+  for(const q of S.pics){
+    const im=getImg(q.id);
+    if(im.complete&&im.naturalWidth) g.drawImage(im,q.x,q.y,q.w,q.h);
+  }
+  if(guides&&tool==="image"&&selPic&&S.pics.includes(selPic)){
+    g.save(); g.strokeStyle="#5b3a9b"; g.lineWidth=0.3; g.setLineDash([1.5,1]);
+    g.strokeRect(selPic.x,selPic.y,selPic.w,selPic.h); g.setLineDash([]);
+    g.fillStyle="#5b3a9b"; g.fillRect(selPic.x+selPic.w-1.5,selPic.y+selPic.h-1.5,3,3); g.restore();
+  }
+  // стрелки
+  g.save(); g.strokeStyle="#222"; g.fillStyle="#222"; g.lineWidth=0.5; g.lineCap="round"; g.setLineDash([]);
+  for(const a of S.arrows){
+    const len=Math.hypot(a.x2-a.x1,a.y2-a.y1); if(len<0.5) continue;
+    const th=Math.atan2(a.y2-a.y1,a.x2-a.x1), hl=Math.min(4,len*0.6);
+    g.beginPath(); g.moveTo(a.x1,a.y1); g.lineTo(a.x2-hl*0.7*Math.cos(th),a.y2-hl*0.7*Math.sin(th)); g.stroke();
+    g.beginPath(); g.moveTo(a.x2,a.y2);
+    g.lineTo(a.x2-hl*Math.cos(th-0.4),a.y2-hl*Math.sin(th-0.4));
+    g.lineTo(a.x2-hl*Math.cos(th+0.4),a.y2-hl*Math.sin(th+0.4));
+    g.closePath(); g.fill();
+    if(a.text){
+      g.font=`3.6px ${FONT}`; g.textAlign="center"; g.textBaseline="middle";
+      const lines=a.text.split("\n"), lh=4.4, w=Math.max(...lines.map(l=>g.measureText(l).width)), h=lines.length*lh;
+      let nx=-Math.sin(th), ny=Math.cos(th); if(ny>0||(ny===0&&nx<0)){nx=-nx; ny=-ny;}
+      const cx=(a.x1+a.x2)/2+nx*(w/2+1.5), cy=(a.y1+a.y2)/2+ny*(h/2+1.5);
+      g.lineJoin="round"; g.lineWidth=1.2; g.strokeStyle="#fff"; g.fillStyle="#222";
+      lines.forEach((l,i)=>{const y=cy-h/2+lh*(i+0.5); g.strokeText(l,cx,y); g.fillText(l,cx,y);});
+      g.textAlign="left"; g.textBaseline="alphabetic"; g.strokeStyle="#222"; g.lineWidth=0.5;
+    }
+  }
+  g.restore();
+  // помощни оси (само на екрана)
+  if(guides){
+    if(S.showMid){
+      g.save(); g.strokeStyle="#00897b"; g.lineWidth=0.25; g.setLineDash([1.2,1.2]);
+      g.beginPath(); g.moveTo(L.gx+L.gw/2,L.gy-2); g.lineTo(L.gx+L.gw/2,L.gy+L.gh+2);
+      g.moveTo(L.gx-2,L.gy+L.gh/2); g.lineTo(L.gx+L.gw+2,L.gy+L.gh/2); g.stroke(); g.restore();
+    }
+    const hdl=(x,y,t)=>{g.beginPath(); g.arc(x,y,2.4,0,7); g.fillStyle="#d81b60"; g.fill();
+      g.fillStyle="#fff"; g.font=`3.2px ${FONT}`; g.textAlign="center"; g.fillText(t,x,y+1.1); g.textAlign="left";};
+    g.save(); g.strokeStyle="#d81b60"; g.lineWidth=0.3; g.setLineDash([2.2,1.2]);
+    if(S.axes.v){const x=axisX(L); g.beginPath(); g.moveTo(x,L.gy-3.5); g.lineTo(x,Math.min(p.h-1,L.gy+L.gh+4)); g.stroke(); g.setLineDash([]); hdl(x,L.gy-3.5,"↔"); g.setLineDash([2.2,1.2]);}
+    if(S.axes.h){const y=axisY(L); g.beginPath(); g.moveTo(L.gx-3.5,y); g.lineTo(Math.min(p.w-1,L.gx+L.gw+4),y); g.stroke(); g.setLineDash([]); hdl(L.gx-3.5,y,"↕");}
+    g.restore();
+  }
+  // легенда
+  if(L.used.length){
+    const ly=Math.min(L.ly, p.h-MARGIN-L.lg.h);
+    g.fillStyle="#222"; g.font=`bold 4px ${FONT}`; g.fillText("Легенда",MARGIN,ly+4);
+    L.used.forEach(([id,n],i)=>{
+      const col=i%L.lg.perRow, row=Math.floor(i/L.lg.perRow);
+      const x=MARGIN+col*L.lg.colW, y=ly+8+row*6.5;
+      g.fillStyle=S.palette[id].hex; g.fillRect(x,y,5,5);
+      g.strokeStyle="#555"; g.lineWidth=0.2; g.strokeRect(x,y,5,5);
+      g.fillStyle="#222"; g.font=`3.5px ${FONT}`;
+      g.fillText(`${S.palette[id].name} – ${n} бр.`,x+7,y+3.9);
+    });
+  }
+  // коментари
+  for(const c of S.comments){
+    measureComment(c);
+    const ax=Math.max(c.bx,Math.min(c.tx,c.bx+c._w)), ay=Math.max(c.by,Math.min(c.ty,c.by+c._h));
+    const d=Math.hypot(c.tx-ax,c.ty-ay);
+    g.strokeStyle="#c62828"; g.fillStyle="#c62828"; g.lineWidth=0.35;
+    if(d>1){
+      g.beginPath(); g.moveTo(ax,ay); g.lineTo(c.tx,c.ty); g.stroke();
+      const a=Math.atan2(c.ty-ay,c.tx-ax), hl=2.4;
+      g.beginPath(); g.moveTo(c.tx,c.ty);
+      g.lineTo(c.tx-hl*Math.cos(a-0.4),c.ty-hl*Math.sin(a-0.4));
+      g.lineTo(c.tx-hl*Math.cos(a+0.4),c.ty-hl*Math.sin(a+0.4));
+      g.closePath(); g.fill();
+    }
+    g.fillStyle="#fff8c4"; g.fillRect(c.bx,c.by,c._w,c._h); g.strokeRect(c.bx,c.by,c._w,c._h);
+    g.fillStyle="#222"; g.font=`3.4px ${FONT}`;
+    c._lines.forEach((ln,i)=>g.fillText(ln,c.bx+2,c.by+1.5+4.3*(i+0.8)));
+  }
+  return L;
+}
+function render(){
+  const p=page(), s=3.78*zoom*(window.devicePixelRatio||1);
+  cv.width=Math.round(p.w*s); cv.height=Math.round(p.h*s);
+  cv.style.width=(p.w*3.78*zoom)+"px"; cv.style.height=(p.h*3.78*zoom)+"px";
+  const L=draw(ctx,s,true);
+  $("status").textContent=L.tooBig?"Схемата не се побира на листа – намалете редовете или цветовете.":"";
+}
+
+// ---------- Мишка / допир ----------
+function pos(e){
+  const r=cv.getBoundingClientRect(), p=page();
+  return {x:(e.clientX-r.left)/r.width*p.w, y:(e.clientY-r.top)/r.height*p.h};
+}
+let drag=null, last=null;
+function axisX(L){return L.gx+S.axes.vk*L.cw/2;}
+function axisY(L){return L.gy+S.axes.hk*L.ch/2;}
+function paintAt(L,pt,val){
+  const h=hitCell(L,pt.x,pt.y); if(!h) return false;
+  const q=cellRect(L,h.r,h.c), cx=q.x+q.w/2, cy=q.y+q.h/2, pts=[[cx,cy]];
+  if(S.axes.v) pts.push([2*axisX(L)-cx,cy]);
+  if(S.axes.h) pts.push([cx,2*axisY(L)-cy]);
+  if(S.axes.v&&S.axes.h) pts.push([2*axisX(L)-cx,2*axisY(L)-cy]);
+  let ch=false;
+  for(const [x,y] of pts){
+    const t=hitCell(L,x,y);
+    if(t&&S.cells[t.r][t.c]!==val){S.cells[t.r][t.c]=val; ch=true;}
+  }
+  return ch;
+}
+function paintLine(L,a,b,val){
+  const step=Math.min(L.cw,L.ch)/3, d=Math.hypot(b.x-a.x,b.y-a.y), n=Math.max(1,Math.ceil(d/step));
+  let ch=false;
+  for(let i=0;i<=n;i++) ch=paintAt(L,{x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n},val)||ch;
+  return ch;
+}
+function brushAt(L,pt,erase){
+  const pts=[[pt.x,pt.y]];
+  if(S.axes.v) pts.push([2*axisX(L)-pt.x,pt.y]);
+  if(S.axes.h) pts.push([pt.x,2*axisY(L)-pt.y]);
+  if(S.axes.v&&S.axes.h) pts.push([2*axisX(L)-pt.x,2*axisY(L)-pt.y]);
+  let ch=false;
+  for(const [x,y] of pts){
+    if(erase){const n=S.free.length; S.free=S.free.filter(b=>Math.hypot(b.x-x,b.y-y)>L.d*0.5); if(S.free.length!==n) ch=true;}
+    else if(!S.free.some(b=>Math.hypot(b.x-x,b.y-y)<L.d*0.9)){S.free.push({x,y,c:sel}); ch=true;}
+  }
+  return ch;
+}
+function brushLine(L,a,b,erase){
+  const step=L.d*0.3, d=Math.hypot(b.x-a.x,b.y-a.y), n=Math.max(1,Math.ceil(d/step));
+  let ch=false;
+  for(let i=0;i<=n;i++) ch=brushAt(L,{x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n},erase)||ch;
+  return ch;
+}
+function segDist(p,a){
+  const dx=a.x2-a.x1, dy=a.y2-a.y1, l2=dx*dx+dy*dy;
+  const t=l2?Math.max(0,Math.min(1,((p.x-a.x1)*dx+(p.y-a.y1)*dy)/l2)):0;
+  return Math.hypot(p.x-(a.x1+t*dx),p.y-(a.y1+t*dy));
+}
+function commentAt(pt){
+  for(let i=S.comments.length-1;i>=0;i--){
+    const c=S.comments[i];
+    if(pt.x>=c.bx&&pt.x<=c.bx+c._w&&pt.y>=c.by&&pt.y<=c.by+c._h) return {c,part:"box"};
+    if(Math.hypot(pt.x-c.tx,pt.y-c.ty)<3) return {c,part:"tip"};
+  }
+  return null;
+}
+function axisHit(L,pt){
+  if(S.axes.v&&Math.hypot(pt.x-axisX(L),pt.y-(L.gy-3.5))<3.5) return "axV";
+  if(S.axes.h&&Math.hypot(pt.x-(L.gx-3.5),pt.y-axisY(L))<3.5) return "axH";
+  return null;
+}
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+cv.addEventListener("pointerdown",e=>{
+  cv.setPointerCapture(e.pointerId);
+  const pt=pos(e), L=layout(), erase=(e.button===2||tool==="erase");
+  const ax=axisHit(L,pt);
+  if(ax&&e.button!==2){snap(); drag={kind:ax}; return;}
+  snap();
+  if(tool==="comment"&&e.button!==2){
+    const hit=commentAt(pt);
+    if(hit){drag={kind:hit.part,c:hit.c,ox:pt.x-hit.c.bx,oy:pt.y-hit.c.by};}
+    else{drag={kind:"new",c:{tx:pt.x,ty:pt.y,bx:pt.x,by:pt.y,text:"…"},start:pt}; S.comments.push(drag.c);}
+  }else if(tool==="comment"){return;}
+  else if(tool==="arrow"){
+    if(e.button===2){
+      let best=null,bd=3; for(const a of S.arrows){const d=segDist(pt,a); if(d<bd){bd=d;best=a;}}
+      if(best){S.arrows=S.arrows.filter(a=>a!==best); render(); save();}
+      return;
+    }
+    const a={x1:pt.x,y1:pt.y,x2:pt.x,y2:pt.y}; S.arrows.push(a); drag={kind:"arrow",a};
+  }
+  else if(tool==="image"){
+    const hit=[...S.pics].reverse().find(q=>pt.x>=q.x&&pt.x<=q.x+q.w&&pt.y>=q.y&&pt.y<=q.y+q.h);
+    if(e.button===2){ if(hit){S.pics=S.pics.filter(q=>q!==hit); if(selPic===hit) selPic=null; render(); save();} return; }
+    if(selPic&&S.pics.includes(selPic)&&Math.hypot(pt.x-(selPic.x+selPic.w),pt.y-(selPic.y+selPic.h))<3){
+      drag={kind:"picsize",q:selPic,ar:selPic.w/selPic.h};
+    }else if(hit){selPic=hit; drag={kind:"picmove",q:hit,ox:pt.x-hit.x,oy:pt.y-hit.y}; render();}
+    else{selPic=null; render(); return;}
+  }
+  else if(tool==="brush"){
+    drag={kind:"brush",erase}; last=pt;
+    if(brushAt(L,pt,erase)) render();
+  }
+  else{
+    drag={kind:"paint"}; last=pt;
+    if(paintAt(L,pt,erase?null:sel)|(erase&&brushAt(L,pt,true))) render();
+    drag.erase=erase;
+  }
+});
+cv.addEventListener("pointermove",e=>{
+  const pt=pos(e), L=layout();
+  if(!drag){const h=axisHit(L,pt); cv.style.cursor=h?(h==="axV"?"ew-resize":"ns-resize"):(tool==="comment"||tool==="arrow"||tool==="brush"?"crosshair":tool==="image"?"move":"cell"); return;}
+  if(drag.kind==="axV"){S.axes.vk=Math.max(0,Math.min(2*S.cols+1,Math.round((pt.x-L.gx)/(L.cw/2)))); render(); return;}
+  if(drag.kind==="axH"){S.axes.hk=Math.max(0,Math.min(2*S.rows+1,Math.round((pt.y-L.gy)/(L.ch/2)))); render(); return;}
+  if(drag.kind==="paint"){
+    let ch=paintLine(L,last,pt,drag.erase?null:sel);
+    if(drag.erase) ch=brushLine(L,last,pt,true)||ch;
+    if(ch) render();
+    last=pt;
+  }else if(drag.kind==="brush"){
+    if(brushLine(L,last,pt,drag.erase)) render();
+    last=pt;
+  }else if(drag.kind==="picmove"){drag.q.x=pt.x-drag.ox; drag.q.y=pt.y-drag.oy; render();
+  }else if(drag.kind==="picsize"){drag.q.w=Math.max(4,Math.min(400,pt.x-drag.q.x)); drag.q.h=drag.q.w/drag.ar; render();
+  }else if(drag.kind==="arrow"){drag.a.x2=pt.x; drag.a.y2=pt.y; render();}
+  else if(drag.kind==="box"){drag.c.bx=pt.x-drag.ox; drag.c.by=pt.y-drag.oy; render();}
+  else if(drag.kind==="tip"){drag.c.tx=pt.x; drag.c.ty=pt.y; render();}
+  else if(drag.kind==="new"){drag.c.bx=pt.x; drag.c.by=pt.y; render();}
+});
+cv.addEventListener("pointerup",e=>{
+  if(!drag) return;
+  const d=drag; drag=null;
+  if(d.kind==="arrow"){
+    if(Math.hypot(d.a.x2-d.a.x1,d.a.y2-d.a.y1)<3){S.arrows=S.arrows.filter(a=>a!==d.a); render();}
+    else{render(); save(); openArrowDialog(d.a); return;}
+  }
+  if(d.kind==="new"){
+    const p=page(), pt=pos(e);
+    if(Math.hypot(pt.x-d.start.x,pt.y-d.start.y)<4){d.c.bx=d.start.x+8; d.c.by=d.start.y-14;}
+    clampBox(d.c); render();
+    openDialog(d.c,true);
+  }else if(d.kind==="box"||d.kind==="tip"){clampBox(d.c); render();}
+  save();
+});
+function clampBox(c){
+  const p=page(); measureComment(c);
+  c.bx=Math.max(0,Math.min(c.bx,p.w-c._w)); c.by=Math.max(0,Math.min(c.by,p.h-c._h));
+}
+cv.addEventListener("dblclick",e=>{
+  const pt=pos(e), hit=commentAt(pt); if(hit&&hit.part==="box"){openDialog(hit.c,false); return;}
+  if(tool==="arrow"){
+    let best=null,bd=3; for(const a of S.arrows){const d=segDist(pt,a); if(d<bd){bd=d;best=a;}}
+    if(best) openArrowDialog(best);
+  }
+});
+let dlgArrow=null;
+function openArrowDialog(a){ dlgArrow=a; $("dlgAText").value=a.text||""; $("dlgA").showModal(); $("dlgAText").focus(); }
+$("dlgAOk").onclick=()=>{ const t=$("dlgAText").value.trim(); if(t!==(dlgArrow.text||"")){snap(); dlgArrow.text=t;} $("dlgA").close(); render(); save(); };
+$("dlgAClr").onclick=()=>{ if(dlgArrow.text){snap(); dlgArrow.text="";} $("dlgA").close(); render(); save(); };
+$("dlgACancel").onclick=()=>{ $("dlgA").close(); };
+
+// ---------- Диалог за коментар ----------
+let dlgC=null, dlgNew=false;
+function openDialog(c,isNew){
+  dlgC=c; dlgNew=isNew;
+  $("dlgText").value=isNew?"":c.text;
+  $("dlgDel").style.display=isNew?"none":"";
+  $("dlg").showModal(); $("dlgText").focus();
+}
+function closeDlg(){ if($("dlg").open) $("dlg").close(); }
+$("dlgOk").onclick=()=>{
+  const t=$("dlgText").value.trim();
+  if(!t){ if(dlgNew) removeComment(dlgC); }
+  else{ if(!dlgNew) snap(); dlgC.text=t; clampBox(dlgC); }
+  closeDlg(); render(); save();
+};
+$("dlgCancel").onclick=()=>{ if(dlgNew) removeComment(dlgC); closeDlg(); render(); save(); };
+$("dlgDel").onclick=()=>{ snap(); removeComment(dlgC); closeDlg(); render(); save(); };
+$("dlg").addEventListener("cancel",()=>{ if(dlgNew) removeComment(dlgC); render(); });
+function removeComment(c){ S.comments=S.comments.filter(x=>x!==c); }
+
+// ---------- Интерфейс ----------
+function buildPalette(){
+  const el=$("palette"); el.innerHTML="";
+  S.palette.forEach((c,i)=>{
+    const b=document.createElement("button");
+    b.className="sw"+(i===sel?" sel":""); b.style.background=c.hex; b.title=c.name;
+    b.onclick=()=>{sel=i; if(tool==="erase"||tool==="arrow"||tool==="comment"||tool==="image") setTool("paint"); buildPalette(); $("colorName").value=c.name;};
+    el.appendChild(b);
+  });
+  if(S.palette[sel]){ $("colorName").value=S.palette[sel].name; $("newColor").value=S.palette[sel].hex; }
+}
+const HINTS={
+  paint:"Натиснете или плъзнете с мишката, за да оцветите клетки. Десен бутон = гума.",
+  erase:"Натиснете или плъзнете, за да изтриете цвета на клетки.",
+  image:"Поставете картинка с Ctrl+V. Плъзнете я, за да я преместите, и дръпнете квадратчето в десния долен ъгъл, за да я оразмерите. Десен бутон или Delete = изтриване.",
+  brush:"Плъзнете, за да слагате мъниста от избрания цвят навсякъде по листа, не само по решетката. Десен бутон = гума за тези мъниста.",
+  arrow:"Плъзнете от началото към края на стрелката. След като я нарисувате, можете да въведете текст. Двоен клик върху стрелка = редакция на текста. Десен бутон върху стрелка я изтрива.",
+  comment:"Плъзнете от мястото, към което сочи стрелката, до мястото на текста. Двоен клик на коментар = редакция. Може да местите кутията и върха на стрелката."
+};
+function setTool(t){
+  tool=t;
+  document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));
+  $("toolHint").textContent=HINTS[t];
+  cv.style.cursor=(t==="comment"||t==="arrow"||t==="brush")?"crosshair":t==="image"?"move":"cell";
+}
+// ориентировъчни размери (см): [мин, макс] за готова гривна
+const SIZES={
+  clasp:{F:[17,19],M:[19,22]},   // със закопчалка (~1.5 см се губят за нея)
+  tube:{F:[18,20],M:[21,23]}     // цилиндър, който се нахлузва през ръката
+};
+function rowsFor(cm){ return Math.round(cm*10/S.bead); }
+function sizeInfo(){
+  const t=SIZES[S.btype], clasp=S.btype==="clasp"?1.5:0, b=S.bead;
+  const line=(n,k)=>{const [a,z]=t[k];
+    return `<b>${n}:</b> ${a}–${z} см → ${rowsFor(a-clasp)}–${rowsFor(z-clasp)} реда`;};
+  const cur=(S.rows*b/10).toFixed(1);
+  $("sizeTip").innerHTML=`${line("Дамска","F")}<br>${line("Мъжка","M")}<br>
+    <span style="color:#777">При мъниста ${b} мм. ${S.btype==="clasp"?"Без ~1,5 см за закопчалка. ":"Редът от първия до последния се зашива заедно. "}
+    Дължината е по редовете (редовете се нареждат един върху друг).</span><br>
+    Сега: ${S.rows} реда ≈ <b>${cur} см</b>`;
+}
+function applySize(k){
+  const [a,z]=SIZES[S.btype][k], clasp=S.btype==="clasp"?1.5:0;
+  snap(); S.rows=Math.min(150,rowsFor((a+z)/2-clasp)); $("rows").value=S.rows;
+  resizeCells(); sizeInfo(); render(); save();
+}
+function syncUI(){
+  clampAxes();
+  $("showMid").checked=S.showMid; $("axV").checked=S.axes.v; $("axH").checked=S.axes.h;
+  $("bead").value=S.bead; $("btype").value=S.btype; sizeInfo(); buildPages();
+  $("title").value=S.title; $("cols").value=S.cols; $("rows").value=S.rows;
+  $("mode").value=S.mode; $("orient").value=S.orient; $("ratio").value=S.ratio;
+  if(sel>=S.palette.length) sel=0;
+  buildPalette();
+}
+function nearestName(hex){
+  const v=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+  const a=v(hex); let best=null,bd=1e9;
+  for(const c of BASE_PALETTE){const b=v(c.hex),d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2; if(d<bd){bd=d;best=c.name;}}
+  return best;
+}
+document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+$("title").oninput=e=>{S.title=e.target.value; render(); save();};
+function num(id,min,max){const v=Math.round(+$(id).value); return Math.max(min,Math.min(max,isNaN(v)?min:v));}
+$("bead").onchange=e=>{S.bead=Math.max(1,Math.min(6,+e.target.value||2)); e.target.value=S.bead; sizeInfo(); save();};
+$("btype").onchange=e=>{S.btype=e.target.value; sizeInfo(); save();};
+$("setF").onclick=()=>applySize("F");
+$("setM").onclick=()=>applySize("M");
+$("cols").onchange=()=>{snap(); S.cols=num("cols",1,80); $("cols").value=S.cols; clampAxes(); resizeCells(); render(); save();};
+$("rows").onchange=()=>{snap(); S.rows=num("rows",1,150); $("rows").value=S.rows; clampAxes(); resizeCells(); sizeInfo(); render(); save();};
+$("mode").onchange=e=>{S.mode=e.target.value; render(); save();};
+$("orient").onchange=e=>{S.orient=e.target.value; render(); save();};
+$("ratio").onchange=e=>{S.ratio=Math.max(0.3,Math.min(3,+e.target.value||1)); e.target.value=S.ratio; render(); save();};
+$("colorName").oninput=e=>{ if(S.palette[sel]){S.palette[sel].name=e.target.value; render(); save();} };
+$("addColor").onclick=()=>{
+  const hex=$("newColor").value;
+  S.palette.push({name:nearestName(hex),hex}); sel=S.palette.length-1; buildPalette(); save();
+};
+$("editColor").onclick=()=>{
+  if(!S.palette[sel]) return;
+  snap(); S.palette[sel].hex=$("newColor").value; buildPalette(); render(); save();
+};
+$("delColor").onclick=()=>{
+  const c=S.palette[sel]; if(!c) return;
+  if(S.palette.length<2){alert("Палитрата трябва да има поне един цвят."); return;}
+  stash();
+  const used=S.pages.reduce((n,p)=>n+p.cells.flat().filter(v=>v===sel).length+(p.free||[]).filter(b=>b.c===sel).length,0);
+  if(!confirm(`Да изтрия ли цвят „${c.name}“?`+(used?` Ще бъдат изчистени ${used} клетки, оцветени с него.`:""))) return;
+  S.palette.splice(sel,1); undoStack=[]; // отмяната не пази другите страници
+  for(const p of S.pages) {p.cells=p.cells.map(row=>row.map(v=>v==null||v===sel?null:(v>sel?v-1:v))); p.free=(p.free||[]).filter(b=>b.c!==sel).map(b=>({...b,c:b.c>sel?b.c-1:b.c}));}
+  Object.assign(S,S.pages[S.cur]);
+  sel=Math.min(sel,S.palette.length-1);
+  buildPalette(); render(); save();
+};
+function clampAxes(){S.axes.vk=Math.min(S.axes.vk,2*S.cols+1); S.axes.hk=Math.min(S.axes.hk,2*S.rows+1);}
+$("showMid").onchange=e=>{S.showMid=e.target.checked; render(); save();};
+$("axV").onchange=e=>{S.axes.v=e.target.checked; if(S.axes.v) S.axes.vk=S.cols; render(); save();};
+$("axH").onchange=e=>{S.axes.h=e.target.checked; if(S.axes.h) S.axes.hk=S.rows; render(); save();};
+$("axCenter").onclick=()=>{S.axes.vk=S.cols; S.axes.hk=S.rows; render(); save();};
+$("dupPage").onclick=dupPage;
+$("delPage").onclick=delPage;
+$("saveFile").onclick=()=>{
+  const blob=new Blob([JSON.stringify(serialize())],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download=(S.title||"shema").replace(/[\\/:*?"<>|]+/g,"_")+".stitchgrid.json"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+$("openFile").onclick=()=>$("fileIn").click();
+$("fileIn").onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  if(f.size>30e6){alert("Файлът е твърде голям."); return;}
+  let d=null; try{d=JSON.parse(await f.text());}catch(err){}
+  if(!d||(!Array.isArray(d.pages)&&!Array.isArray(d.cells))){alert("Това не е валиден файл на StitchGrid."); return;}
+  if(!confirm("Отварянето ще замени текущата схема. Продължаваме ли?")) return;
+  if(!applyProject(d)){alert("Файлът е повреден и не може да бъде отворен."); return;}
+  undoStack=[]; syncUI(); render(); save();
+};
+$("undo").onclick=undo;
+$("clear").onclick=()=>{ if(confirm("Да изчистя ли всички клетки и коментари?")){snap(); S.cells=emptyCells(S.rows,S.cols); S.comments=[]; S.free=[]; S.arrows=[]; S.pics=[]; selPic=null; render(); save();} };
+const mainEl=document.querySelector("main");
+function setZoom(z,cx,cy){
+  z=Math.max(0.25,Math.min(6,z));
+  const m=mainEl.getBoundingClientRect();
+  if(cx==null){cx=m.left+m.width/2; cy=m.top+m.height/2;}
+  const r=cv.getBoundingClientRect(), fx=(cx-r.left)/r.width, fy=(cy-r.top)/r.height;
+  zoom=z; render();
+  const r2=cv.getBoundingClientRect();
+  mainEl.scrollLeft+=r2.left+fx*r2.width-cx; mainEl.scrollTop+=r2.top+fy*r2.height-cy;
+  $("zlabel").textContent=Math.round(z*100)+"%";
+}
+$("zin").onclick=()=>setZoom(zoom*1.25);
+$("zout").onclick=()=>setZoom(zoom/1.25);
+$("zlabel").onclick=()=>setZoom(1);
+$("zfit").onclick=()=>{const p=page(); setZoom(Math.min((mainEl.clientWidth-44)/(p.w*3.78),(mainEl.clientHeight-44)/(p.h*3.78)));};
+mainEl.addEventListener("wheel",e=>{
+  if(!e.ctrlKey) return;
+  e.preventDefault(); setZoom(zoom*Math.exp(-e.deltaY*0.002),e.clientX,e.clientY);
+},{passive:false});
+document.addEventListener("paste",e=>{
+  const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith("image/")); if(!it) return;
+  const file=it.getAsFile(); if(!file) return; e.preventDefault();
+  if(S.pics.length>=30){alert("Най-много 30 картинки на страница."); return;}
+  const fr=new FileReader();
+  fr.onload=()=>{
+    const im=new Image();
+    im.onload=()=>{
+      const k=Math.min(1,900/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement("canvas");
+      c.width=Math.max(1,Math.round(im.naturalWidth*k)); c.height=Math.max(1,Math.round(im.naturalHeight*k));
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      let src=file.type==="image/png"?c.toDataURL("image/png"):"";
+      if(!src||src.length>1500000){
+        const c2=document.createElement("canvas"); c2.width=c.width; c2.height=c.height;
+        const g2=c2.getContext("2d"); g2.fillStyle="#fff"; g2.fillRect(0,0,c.width,c.height); g2.drawImage(c,0,0);
+        src=c2.toDataURL("image/jpeg",0.85);
+      }
+      const id="i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), p=page(), m=Math.min(70,p.w*0.4), sc=m/Math.max(c.width,c.height);
+      const w=c.width*sc, h=c.height*sc;
+      snap(); S.imgData[id]=src; const q={id,x:(p.w-w)/2,y:(p.h-h)/2,w,h}; S.pics.push(q); selPic=q;
+      setTool("image"); render(); save();
+    };
+    im.src=fr.result;
+  };
+  fr.readAsDataURL(file);
+});
+document.addEventListener("keydown",e=>{
+  if((e.key==="Delete"||e.key==="Backspace")&&tool==="image"&&selPic&&!e.target.matches("input,textarea,select")){
+    e.preventDefault(); snap(); S.pics=S.pics.filter(q=>q!==selPic); selPic=null; render(); save(); return;
+  }
+  if((e.ctrlKey||e.metaKey)&&(e.code==="KeyZ"||e.key.toLowerCase()==="z")&&!e.shiftKey&&!e.target.matches("input[type=text],input[type=number],textarea")){e.preventDefault(); undo();}
+});
+
+// ---------- PDF ----------
+function makePdf(pg){
+  const enc=new TextEncoder(), chunks=[], offs=[]; let len=0;
+  const add=d=>{const b=typeof d==="string"?enc.encode(d):d; chunks.push(b); len+=b.length;};
+  const n=2+3*pg.length;
+  add("%PDF-1.4\n");
+  offs[1]=len; add("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  offs[2]=len; add(`2 0 obj\n<< /Type /Pages /Kids [${pg.map((_,i)=>`${3+3*i} 0 R`).join(" ")}] /Count ${pg.length} >>\nendobj\n`);
+  pg.forEach((q,i)=>{
+    const a=3+3*i, W=q.wpt.toFixed(2), H=q.hpt.toFixed(2), content=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    offs[a]=len; add(`${a} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${a+1} 0 R >> >> /Contents ${a+2} 0 R >>\nendobj\n`);
+    offs[a+1]=len; add(`${a+1} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${q.iw} /Height ${q.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${q.jpg.length} >>\nstream\n`);
+    add(q.jpg); add("\nendstream\nendobj\n");
+    offs[a+2]=len; add(`${a+2} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`);
+  });
+  const xr=len; add(`xref\n0 ${n+1}\n0000000000 65535 f \n`);
+  for(let i=1;i<=n;i++) add(String(offs[i]).padStart(10,"0")+" 00000 n \n");
+  add(`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
+  return new Blob(chunks,{type:"application/pdf"});
+}
+$("pdf").onclick=()=>{
+  stash(); const keep=S.cur, out=[], sc=10;
+  S.pages.forEach((pg,i)=>{
+    Object.assign(S,pg); S.cur=i;
+    const p=page(), c=document.createElement("canvas"); c.width=Math.round(p.w*sc); c.height=Math.round(p.h*sc);
+    draw(c.getContext("2d"),sc);
+    const bin=atob(c.toDataURL("image/jpeg",0.95).split(",")[1]), jpg=new Uint8Array(bin.length);
+    for(let k=0;k<bin.length;k++) jpg[k]=bin.charCodeAt(k);
+    out.push({jpg,iw:c.width,ih:c.height,wpt:p.w*72/25.4,hpt:p.h*72/25.4});
+  });
+  S.cur=keep; Object.assign(S,S.pages[keep]);
+  const a=document.createElement("a"); a.href=URL.createObjectURL(makePdf(out));
+  a.download=(S.title||"shema").replace(/[\\/:*?"<>|]+/g,"_")+".pdf"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+
+$("switch").onchange=e=>{const v=e.target.value; if(!v) return; flush(true); top.location.href="/patterns/"+v;};
+
+// ---------- Старт ----------
+load(); syncUI(); setTool("paint"); render();
+window.addEventListener("resize",render);
+{% endraw %}
+</script>
+</body>
+</html>

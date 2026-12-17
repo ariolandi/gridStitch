@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block body %}<h2>Импорт на таблицата</h2>
+<p>Изтегли Sheet-а като <b>.xlsx</b>, сложи файла в папка <code>import/</code> и го избери тук. Листът „Зодии и камъни“ също се импортира (презаписва се всеки път).
+Повторен импорт заменя по-рано импортираните материали (и връзките им към модели и снимките им); редовете, които си добавил или редактирал ръчно, се запазват.</p>
+{% if files %}<form method="post" class="row" onsubmit="return confirm('Да импортирам ли?')"><select name="file">{% for f in files %}<option>{{f}}</option>{% endfor %}</select><button>Импортирай</button></form>
+{% else %}<p><i>Няма .xlsx файлове в import/.</i></p>{% endif %}{% endblock %}

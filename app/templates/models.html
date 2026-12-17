@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% block body %}<h2>Модели</h2>
+<details class="newm"><summary class="btn">+ Нов модел</summary>
+<form class="f newf" method="post" action="/models/new" enctype="multipart/form-data">
+<div class="r2"><div><label>Номер</label><input name="num" type="number" min="0" placeholder="напр. 46"></div>
+<div><label>Име (по желание)</label><input name="name" placeholder="напр. + обеци"></div></div>
+<label>Видео (YouTube / Facebook)</label><input name="video_url" placeholder="https://youtu.be/…">
+<label>Pinterest</label><input name="pin_url" placeholder="https://pin.it/… или pinterest.com/pin/…">
+<label>Схема (линк)</label><input name="scheme_url" placeholder="https://www.pinterest.com/pin/…">
+<label>Материали (със запетая)</label><input name="mats" placeholder="11/0, 6mm, 8/0">
+<label>Снимка</label><input type="file" name="photos" multiple accept="image/*">
+<p><button>Добави</button></p></form></details>
+<p class="mfilters"><a class="btn ghost {{'on' if only_fav}}" href="/models?{{'' if only_fav else 'fav=1&'}}{{'status='~st if st}}">{{'★' if only_fav else '☆'}} Любими{% if n_fav %} ({{n_fav}}){% endif %}</a>
+{% for k,l in [('','Всички')]+statuses.items()|list %}<a class="btn ghost {{'on' if st==k}}" href="/models?{{'fav=1&' if only_fav}}{{'status='~k if k}}">{{l}}</a>{% endfor %}</p>
+<div class="mtiles">{% for r in rows %}
+<div class="mtile" id="m{{r.id}}" tabindex="0">
+  <div class="mtop">{% if r.thumb %}<img loading="lazy" src="/photo/{{r.thumb}}" alt="{{r.name}}">{% else %}<div class="mnoimg"></div>{% endif %}
+    <button type="button" class="star {{'on' if r.fav}}" data-kind="model" data-key="{{r.id}}" title="Любим">{{'★' if r.fav else '☆'}}</button><select class="stbadge {{r.status}}" data-id="{{r.id}}" title="Статус">{% for k,l in statuses.items() %}<option value="{{k}}" {{'selected' if r.status==k}}>{{l}}</option>{% endfor %}</select><span class="mnum">{{r.num or r.name}}</span></div>
+  <div class="mbody">{% if r.num and r.title %}<div class="mtitle">{{r.title}}</div>{% endif %}
+    <div class="mchips">{% for m in r.mat_list %}<span class="mchip">{{m}}</span>{% else %}<span class="muted">без материали</span>{% endfor %}</div>{% if r.variants %}<div class="mvar">🎨 {{r.variants|length}} {{'вариация' if r.variants|length==1 else 'вариации'}}</div>{% endif %}</div>
+  <div class="dd" hidden>
+    <div class="mpanel">
+      {% if r.video %}<div><h4>Видео</h4><iframe data-src="{{r.video}}" allowfullscreen loading="lazy" allow="encrypted-media; picture-in-picture"></iframe></div>
+      {% elif r.video_url %}<div><h4>Линк</h4><a href="{{r.video_url}}" target="_blank" rel="noopener">{{r.video_url}}</a></div>{% endif %}
+      {% if r.scheme %}<div><h4>Схема</h4><iframe class="pin" data-src="{{r.scheme}}" loading="lazy"></iframe></div>
+      {% elif r.scheme_url %}<div><h4>Схема</h4><a href="{{r.scheme_url}}" target="_blank" rel="noopener">{{r.scheme_url}}</a></div>{% endif %}
+    </div>
+    {% if r.variants %}<h4>Цветови вариации</h4><div class="vlist">{% for v in r.variants %}<div class="vbox"><b>{{v.name}}</b> <select class="stbadge inl vst {{v.status}}" data-vid="{{v.id}}" title="Статус на вариацията">{% for k,l in statuses.items() %}<option value="{{k}}" {{'selected' if v.status==k}}>{{l}}</option>{% endfor %}</select>{% if v.note %} <small>{{v.note}}</small>{% endif %}
+      {% if v.clasp %}<div class="muted" style="margin:2px 0"><b>Закопчалка:</b> <a href="/materials/{{v.clasp.id}}">{{v.clasp.kind}}{% if v.clasp.color and v.clasp.color!='—' %} · {{v.clasp.color}}{% endif %}{% if v.clasp.size %} · {{v.clasp.size}} мм{% endif %}</a>{% if v.clasp.link %} · <a href="{{v.clasp.link}}" target="_blank" rel="noopener">{{v.clasp.shop or 'магазин'}} ↗</a>{% endif %}</div>{% endif %}<div class="vmats">{% for m in v.mats %}<span class="vm"><span class="sw" style="{{m.hex|bgcss}}"></span>{{m.label}}{% if m.qty %} ×{{m.qty|int}}{% endif %}{% if m.steel %}<span class="qtybox" onclick="event.stopPropagation()"><label class="qb qb-have" title="налични бройки"><span>В наличност</span><input type="number" min="0" class="qtyin" data-field="qty" data-key="{{m.key}}" value="{{m.stock_qty}}"></label><label class="qb qb-buy" title="бройки за купуване"><span>За купуване</span><input type="number" min="0" class="qtyin" data-field="buy" data-key="{{m.key}}" value="{{m.stock_buy}}"></label></span>{% else %}<select class="av av-{{m.mine}} stsel" data-key="{{m.key}}" title="моята наличност">{% for k in ['in','order','out'] %}<option value="{{k}}" {{'selected' if k==m.mine}}>{{AV[k]}}</option>{% endfor %}</select>{% endif %}</span>{% else %}<span class="muted">без материали</span>{% endfor %}</div></div>{% endfor %}</div>{% endif %}
+    <p class="mlinks">{% if r.video_url %}<a href="{{r.video_url}}" target="_blank" rel="noopener">Отвори видеото ↗</a>{% endif %}
+      {% if r.pin_url %}<a href="{{r.pin_url}}" target="_blank" rel="noopener">Pinterest ↗</a>{% endif %}
+      {% for k, u in r.extras.items() %}<a href="{{u}}" target="_blank" rel="noopener">{{k}} ↗</a>{% endfor %}
+      <a href="/models/{{r.id}}">Редактирай</a></p>
+  </div>
+</div>{% endfor %}</div>
+<script>
+document.addEventListener('change',e=>{const sb=e.target.closest('.stsel');if(sb){
+ fetch('/stock/json',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({key:sb.dataset.key,status:sb.value})}).then(r=>r.json()).then(j=>{
+  document.querySelectorAll('.stsel').forEach(x=>{if(x.dataset.key===sb.dataset.key){x.value=j.status;x.className='av av-'+j.status+' stsel'}})});return}
+ const v=e.target.closest('.vst');if(v){
+ fetch('/variants/'+v.dataset.vid+'/status',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({status:v.value})}).then(r=>r.json()).then(j=>{v.className='stbadge inl vst '+j.status});return}
+ const b=e.target.closest('.stbadge');if(!b)return;
+ fetch('/models/'+b.dataset.id+'/status',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({status:b.value})}).then(r=>r.json()).then(j=>{b.className='stbadge '+j.status})});
+function mToggle(t){const g=t.parentNode,old=g.querySelector('.mopen'),same=old&&old.dataset.for===t.id;
+ if(old)old.remove();g.querySelectorAll('.mtile.sel').forEach(x=>x.classList.remove('sel'));if(same)return;
+ t.classList.add('sel');const top=t.offsetTop;let last=t;
+ for(let n=t.nextElementSibling;n&&n.classList.contains('mtile')&&n.offsetTop===top;n=n.nextElementSibling)last=n;
+ const p=document.createElement('div');p.className='cpanel mopen';p.dataset.for=t.id;p.innerHTML=t.querySelector('.dd').innerHTML;
+ p.style.setProperty('--ax',(t.offsetLeft+t.offsetWidth/2-12)+'px');
+ p.querySelectorAll('iframe[data-src]').forEach(f=>{f.src=f.dataset.src});last.after(p);p.scrollIntoView({block:'nearest',behavior:'smooth'})}
+document.addEventListener('click',e=>{const t=e.target.closest('.mtile');if(t&&!e.target.closest('a,button,select'))mToggle(t)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('mtile'))mToggle(e.target)});
+</script>{% endblock %}

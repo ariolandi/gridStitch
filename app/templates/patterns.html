@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block body %}<h2>Схеми</h2>
+<div class="row" style="align-items:center;gap:12px">
+<form method="post" action="/patterns/new"><button>+ Нова схема</button></form>
+<form method="post" action="/patterns/upload" enctype="multipart/form-data" class="row" style="gap:8px;align-items:center">
+<input type="file" name="file" accept=".json,application/json" required><button class="ghost">Качи стара схема (.json)</button></form></div>
+<p class="muted">Схемите се запазват автоматично при редактиране и при напускане на страницата. Стар файл от „💾 Запази“ в редактора се качва тук.</p>
+<div class="grid ptiles">{% for r in rows %}<div class="card"><a href="/patterns/{{r.id}}" style="color:inherit;text-decoration:none">
+{% if r.thumb %}<img src="{{r.thumb}}" alt="" style="aspect-ratio:210/297;object-fit:contain;background:#fff;border:1px solid var(--line)">{% else %}<div style="aspect-ratio:210/297;background:#f3efe9;border-radius:10px;display:grid;place-items:center" class="muted">празна</div>{% endif %}
+<b>{{r.title}}</b></a><small>{{r.pages}} стр. · {{r.updated[:16]}}</small>
+<form method="post" action="/patterns/{{r.id}}/delete" onsubmit="return confirm('Да изтрия ли схемата „{{r.title|replace("'", "")}}“?')"><button class="del">изтрий</button></form></div>
+{% else %}<p class="muted">Още няма схеми.</p>{% endfor %}</div>{% endblock %}

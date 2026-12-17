@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block body %}
+<style>main{padding:0!important}html,body{overflow:hidden}.pframe{display:block;width:100%;height:calc(100vh - var(--nav-h));border:0;background:#fff}</style>
+<iframe class="pframe" src="/patterns/{{p.id}}/editor" title="{{p.title}}"></iframe>
+{% endblock %}

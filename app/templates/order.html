@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block body %}{% macro xbtn(it) %}<form method="post" action="/order/remove" style="display:inline;margin:0" onsubmit="return confirm(event.submitter.value ? 'Маркиране като налично за всички магазини?' : 'Махане от поръчката за всички магазини?')"><input type="hidden" name="key" value="{{it.key}}">{% if it.category=='steel' %}<input type="hidden" name="steel" value="1">{% endif %}<button type="submit" name="got" value="1" class="xbtn" title="Получено: маркирай като налично (за всички магазини)" style="padding:0 7px;line-height:1.3;background:#2f6b2a;color:#fff;border-color:#2f6b2a">✓</button> <button type="submit" class="xbtn" title="Махни от поръчката (за всички магазини)" style="padding:0 7px;line-height:1.3">✕</button></form>{% endmacro %}
+<h2>Поръчка</h2>
+<p class="muted">Материали, отбелязани „за поръчка“ ({{items|length}}), с наличност по магазини{% if ts %} · последна проверка: {{ts}}{% endif %}.
+<form method="post" action="/order/check" style="display:inline;margin-left:10px"><button>↻ Провери наличността сега</button></form></p>
+{% if not items %}<p>Няма материали, отбелязани „за поръчка“. Отбележи ги от Материали или Модели (статус „за поръчка“ / бройки „За купуване“).</p>{% endif %}
+{% for s in shops %}<h3>{% if s.url %}<a href="{{s.url}}" target="_blank">{{s.name}}</a>{% else %}{{s.name}}{% endif %} <small class="muted">· {{s.n_in}} налични от {{s.n}}</small></h3>
+<table class="offers"><tr><th></th><th>Материал</th><th>Размер</th><th class="num">Бр.</th><th class="num">Опаковка €</th><th class="num">€ / брой</th><th>Наличност</th></tr>
+{% for x in s.rows %}{% set o = x.offer %}<tr><td>{{xbtn(x.item)}}</td><td>{% if o.link and o.link.startswith('http') %}<a href="{{o.link}}" target="_blank">{{x.item.label}} ↗</a>{% else %}{{x.item.label}}{% endif %}</td><td>{{o.size or '—'}}</td>
+<td class="num">{{x.item.need or ''}}</td><td class="num">{{o.pack_price or ''}}</td><td class="num">{{'%.4f'|format(o.unit_price) if o.unit_price else ''}}</td>
+<td>{% if o.availability %}<span class="av av-{{o.availability}}" title="{{o.avail_raw or ''}}">{{AV[o.availability]}}</span>{% else %}<span class="muted">няма данни</span>{% endif %}</td></tr>{% endfor %}</table>{% endfor %}
+{% if unavailable %}<h3>Неналични</h3><table class="offers"><tr><th></th><th>Материал</th><th class="num">Бр.</th><th>Причина</th></tr>
+{% for it in unavailable %}<tr><td>{{xbtn(it)}}</td><td>{{it.label}} <small class="muted">{{it.category|bg}}</small></td><td class="num">{{it.need or ''}}</td><td><span class="av av-out">{{it.reason}}</span></td></tr>{% endfor %}</table>{% endif %}
+{% endblock %}

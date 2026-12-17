@@ -1,0 +1,12 @@
+services:
+  web:
+    build: ./app
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data        # SQLite DB + uploaded photos
+      - ./import:/import:ro # drop the exported .xlsx here
+      - ./app:/app          # live code reload during development
+    environment:
+      - DATA_DIR=/data
+      - FLASK_DEBUG=1

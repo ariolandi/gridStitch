@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block body %}<h2>Магазини</h2>
+<form class="row" method="post"><input name="name" placeholder="име" required><input name="website" placeholder="сайт"><input name="country" placeholder="държава"><input name="notes" placeholder="бележки"><button>+ Добави</button></form>
+<table><tr><th>Име</th><th>Държава</th><th>Предлага</th><th>Статус</th><th>Артикули</th></tr>{% for s in rows %}<tr><td>{% if s.website %}<a href="{{s.website}}" target="_blank">{{s.name}}</a>{% else %}{{s.name}}{% endif %}</td>
+<td>{{s.country or ''}}</td><td>{{s.offers or ''}}</td><td>{{s.status or ''}}</td><td>{% for k,l in tabs %}{% if per.get(s.id,{}).get(k) %}<a href="/materials?cat={{k|urlencode}}&shop={{s.name|urlencode}}">{{l}}: {{per[s.id][k]}}</a><br>{% endif %}{% endfor %}</td></tr>{% endfor %}</table>{% endblock %}
